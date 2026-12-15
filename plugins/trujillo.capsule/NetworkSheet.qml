@@ -180,15 +180,18 @@ GlassSheet {
     Networking.wifiEnabled = !Networking.wifiEnabled
   }
 
-  // Speed test: the first-party panel summons the omarchy.speedtest panel,
-  // which takes over the screen, so the sheet closes first.
+  // Speed test: the same omarchy.speedtest panel the first-party network
+  // widget summons, which takes over the screen — the sheet closes first.
+  // A third-party bar widget's scoped shell API refuses to summon other
+  // plugins (the host only allows calls to its own id), so this goes through
+  // the shell's IPC like a user command would.
   function runSpeedTest() {
     var connection = ""
     if (kind === "wifi") connection = (connectedWifiNetwork && connectedWifiNetwork.name) || info.ssid || "Wi‑Fi"
     else if (kind === "ethernet") connection = "Ethernet"
+    var payload = connection !== "" ? JSON.stringify({ connection: connection }) : "{}"
     root.closeRequested()
-    if (root.bar && root.bar.shell && typeof root.bar.shell.summon === "function")
-      root.bar.shell.summon("omarchy.speedtest", connection !== "" ? JSON.stringify({ connection: connection }) : "{}")
+    Quickshell.execDetached(["omarchy-shell", "shell", "summon", "omarchy.speedtest", payload])
   }
 
   headerContent: ToggleSwitch {
