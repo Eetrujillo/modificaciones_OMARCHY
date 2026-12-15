@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Installs the "capsule dark" Omarchy bar widget (trujillo.capsule): copies the
-# QML plugin into ~/.config/omarchy/plugins, enables it, puts it at the end of
-# the bar's right section (replacing the four native status widgets it
-# redraws), and installs the post-update hook that re-asserts all of it after
-# every `omarchy update`.
+# Installs the "capsule dark" bar customizations: the capsule plugin
+# (trujillo.capsule) plus the restyled clones of the remaining right-side
+# widgets (tray, keyboard layout, Gentle launcher, display), puts them in the
+# bar's right section in capsule order, removes the widgets they replace (the
+# native status four, the agents panel and the built-in tray/keyboard/display),
+# and installs the post-update hook that re-asserts all of it after every
+# `omarchy update`.
 #
 # Usage: ./install.sh [--quiet] [--no-hook] [--no-restart]
 # Safe to run any number of times.
@@ -11,15 +13,15 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy"
-PLUGIN_ID="trujillo.capsule"
-PLUGIN_SRC="$REPO_DIR/plugins/$PLUGIN_ID"
-PLUGIN_DST="$CONFIG_DIR/plugins/$PLUGIN_ID"
+PLUGINS_DST="$CONFIG_DIR/plugins"
 HOOK_SRC="$REPO_DIR/hooks/post-update.d/50-capsule.sh"
 HOOK_DST="$CONFIG_DIR/hooks/post-update.d/50-capsule.sh"
 SHELL_JSON="$CONFIG_DIR/shell.json"
 
-# Native widgets the capsule replaces in the bar.
-NATIVE_IDS="omarchy.bluetooth omarchy.network omarchy.audio omarchy.power"
+# Our plugins, in the order they sit on the bar (rightmost last).
+OUR_IDS="trujillo.tray trujillo.keyboard trujillo.gentle trujillo.monitor trujillo.capsule"
+# Widgets our skin replaces or the user dropped.
+DROP_IDS="omarchy.bluetooth omarchy.network omarchy.audio omarchy.power omarchy.agents omarchy.tray omarchy.keyboard-layout omarchy.monitor"
 
 QUIET=0
 NO_HOOK=0
@@ -31,7 +33,7 @@ for arg in "$@"; do
     --no-hook) NO_HOOK=1 ;;
     --no-restart) NO_RESTART=1 ;;
     -h|--help)
-      sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
@@ -40,10 +42,13 @@ done
 
 log() { (( QUIET )) || printf '%s\n' "$*"; }
 
-# 1. Plugin files.
-mkdir -p "$PLUGIN_DST"
-install -m 0644 "$PLUGIN_SRC"/*.qml "$PLUGIN_SRC/manifest.json" "$PLUGIN_DST/"
-log "plugin → $PLUGIN_DST"
+# 1. Plugin files: every directory under plugins/ goes to the user plugins dir.
+for src in "$REPO_DIR"/plugins/*/; do
+  id="$(basename "$src")"
+  mkdir -p "$PLUGINS_DST/$id"
+  cp -a "$src." "$PLUGINS_DST/$id/"
+  log "plugin → $PLUGINS_DST/$id"
+done
 
 # 2. Post-update hook.
 if (( ! NO_HOOK )); then
@@ -52,22 +57,30 @@ if (( ! NO_HOOK )); then
   log "hook → $HOOK_DST"
 fi
 
-# 3. Enable the plugin (idempotent).
+# 3. Enable our plugins and disable the agents widget the user dropped.
 if command -v omarchy >/dev/null 2>&1; then
-  if ! omarchy plugin list 2>/dev/null | grep -q "^$PLUGIN_ID.*enabled"; then
-    omarchy plugin enable "$PLUGIN_ID" >/dev/null 2>&1 || true
-    log "plugin enabled"
+  list="$(omarchy plugin list 2>/dev/null || true)"
+  for id in $OUR_IDS; do
+    if ! grep -q "^$id.*enabled" <<<"$list"; then
+      omarchy plugin enable "$id" >/dev/null 2>&1 || true
+      log "plugin enabled: $id"
+    fi
+  done
+  if grep -q "^omarchy.agents.*enabled" <<<"$list"; then
+    omarchy plugin disable omarchy.agents >/dev/null 2>&1 || true
+    log "plugin disabled: omarchy.agents"
   fi
 fi
 
-# 4. Bar layout: capsule rightmost in the right section, the four native
-#    widgets it replaces removed. Only rewrites shell.json when it changes,
+# 4. Bar layout: our widgets rightmost in `right`, in capsule order; the
+#    widgets they replace removed. Only rewrites shell.json when it changes,
 #    keeping one backup.
-python3 - "$SHELL_JSON" "$PLUGIN_ID" $NATIVE_IDS <<'PY'
+python3 - "$SHELL_JSON" "$OUR_IDS" "$DROP_IDS" <<'PY'
 import json, os, shutil, sys
 
-path, plugin_id = sys.argv[1], sys.argv[2]
-drop = set(sys.argv[3:])
+path = sys.argv[1]
+our_ids = sys.argv[2].split()
+drop = set(sys.argv[3].split())
 if not os.path.exists(path):
     sys.exit(0)
 with open(path) as fh:
@@ -75,8 +88,8 @@ with open(path) as fh:
 layout = data.setdefault("bar", {}).setdefault("layout", {})
 right = layout.setdefault("right", [])
 before = json.dumps(data, sort_keys=True)
-kept = [item for item in right if item.get("id") not in drop and item.get("id") != plugin_id]
-layout["right"] = kept + [{"id": plugin_id}]
+kept = [item for item in right if item.get("id") not in drop and item.get("id") not in our_ids]
+layout["right"] = kept + [{"id": plugin_id} for plugin_id in our_ids]
 if json.dumps(data, sort_keys=True) == before:
     sys.exit(0)
 shutil.copy2(path, path + ".capsule.bak")

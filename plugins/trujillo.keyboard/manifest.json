@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "trujillo.keyboard",
+  "name": "Capsule keyboard layout",
+  "version": "1.0.0",
+  "author": "trujillo",
+  "description": "Keyboard layout label restyled in the capsule-dark glass skin; click still cycles layouts and input methods.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "Panel.qml" },
+  "barWidget": {
+    "displayName": "Capsule keyboard layout",
+    "description": "Keyboard layout in the capsule-dark glass skin.",
+    "category": "Compositor",
+    "allowMultiple": false
+  }
+}

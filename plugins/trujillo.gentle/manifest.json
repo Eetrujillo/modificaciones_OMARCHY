@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "trujillo.gentle",
+  "name": "Gentle Shell",
+  "version": "1.0.0",
+  "author": "trujillo",
+  "license": "MIT",
+  "description": "One click opens Gentle Shell, the Pi-based ODD harness, in the Omarchy bar.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Gentle Shell",
+    "description": "Launch Gentle Shell in a terminal window.",
+    "category": "AI",
+    "aliases": [
+      "gentle",
+      "gentle-shell",
+      "pi"
+    ],
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

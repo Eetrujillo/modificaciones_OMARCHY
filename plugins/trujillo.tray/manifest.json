@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "trujillo.tray",
+  "name": "Capsule tray",
+  "version": "1.0.0",
+  "author": "trujillo",
+  "description": "System tray items restyled in the capsule-dark glass skin; same behaviour as the built-in tray.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "Panel.qml" },
+  "barWidget": {
+    "displayName": "Capsule tray",
+    "description": "System tray items in the capsule-dark glass skin.",
+    "category": "Status",
+    "allowMultiple": false
+  }
+}
