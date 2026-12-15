@@ -18,8 +18,10 @@ HOOK_SRC="$REPO_DIR/hooks/post-update.d/50-capsule.sh"
 HOOK_DST="$CONFIG_DIR/hooks/post-update.d/50-capsule.sh"
 SHELL_JSON="$CONFIG_DIR/shell.json"
 
-# Our plugins, in the order they sit on the bar (rightmost last).
+# Bar widgets, in the order they sit on the bar (rightmost last).
 OUR_IDS="trujillo.tray trujillo.keyboard trujillo.gentle trujillo.monitor trujillo.capsule"
+# Plugins that are not bar widgets but must be enabled the same way.
+EXTRA_IDS="trujillo.osd"
 # Widgets our skin replaces or the user dropped.
 DROP_IDS="omarchy.bluetooth omarchy.network omarchy.audio omarchy.power omarchy.agents omarchy.tray omarchy.keyboard-layout omarchy.monitor"
 
@@ -60,7 +62,7 @@ fi
 # 3. Enable our plugins and disable the agents widget the user dropped.
 if command -v omarchy >/dev/null 2>&1; then
   list="$(omarchy plugin list 2>/dev/null || true)"
-  for id in $OUR_IDS; do
+  for id in $OUR_IDS $EXTRA_IDS; do
     if ! grep -q "^$id.*enabled" <<<"$list"; then
       omarchy plugin enable "$id" >/dev/null 2>&1 || true
       log "plugin enabled: $id"
