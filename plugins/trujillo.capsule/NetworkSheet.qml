@@ -5,6 +5,7 @@ import Quickshell.Networking
 import qs.Ui
 import qs.Commons
 import qs.Commons as Commons
+import "file:///usr/share/omarchy/shell/plugins/panels/network/Model.js" as NetModel
 
 // Network content of the continuous glass sheet. Same data sources as the
 // first-party network panel: omarchy-network-status --verbose for the active
@@ -199,6 +200,173 @@ GlassSheet {
     onToggled: root.toggleWifi()
   }
 
+  // Available networks: connected first, then known, then by signal.
+  Text {
+    visible: root.wifiNetworks.length > 0 && Networking.wifiEnabled
+    textFormat: Text.PlainText
+    text: "Redes disponibles"
+    color: root.dim
+    font.family: "monospace"
+    font.pixelSize: Style.space(9)
+    font.letterSpacing: 0.5
+    font.capitalization: Font.AllUppercase
+  }
+
+  ListView {
+    id: wifiList
+    visible: root.wifiNetworks.length > 0 && Networking.wifiEnabled
+    width: parent.width
+    implicitHeight: Math.min(contentHeight, 5 * 28)
+    height: implicitHeight
+    interactive: contentHeight > height
+    clip: true
+    spacing: 0
+    model: root.wifiRows
+
+    delegate: Rectangle {
+      id: wifiRow
+      required property var modelData
+      readonly property bool current: !!modelData.connected
+      readonly property bool pending: root.pendingSsid === modelData.ssid
+      readonly property bool locked: !current && root.requiresCredentials(modelData.security) && !modelData.known
+      width: wifiList.width
+      height: 28
+      radius: height / 2
+      color: current ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.13) : "transparent"
+      border.width: current ? 1 : 0
+      border.color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.42)
+
+      Text {
+        id: wifiGlyph
+        textFormat: Text.PlainText
+        anchors.left: parent.left
+        anchors.leftMargin: 10
+        anchors.verticalCenter: parent.verticalCenter
+        text: NetModel.wifiIconFor(wifiRow.modelData.signal)
+        color: wifiRow.current ? root.accent : root.foreground
+        font.family: Style.font.family
+        font.pixelSize: Style.space(12)
+      }
+      Text {
+        textFormat: Text.PlainText
+        anchors.left: wifiGlyph.right
+        anchors.leftMargin: 8
+        anchors.right: wifiState.left
+        anchors.rightMargin: 8
+        anchors.verticalCenter: parent.verticalCenter
+        text: wifiRow.modelData.ssid
+        elide: Text.ElideRight
+        color: wifiRow.current ? root.accent : root.foreground
+        font.family: Style.font.family
+        font.pixelSize: Style.space(12)
+      }
+      Text {
+        id: wifiState
+        textFormat: Text.PlainText
+        anchors.right: parent.right
+        anchors.rightMargin: 10
+        anchors.verticalCenter: parent.verticalCenter
+        text: wifiRow.pending ? "conectando…" : wifiRow.current ? "conectada" : (wifiRow.locked ? "󰌾" : "")
+        color: root.dim
+        font.family: "monospace"
+        font.pixelSize: Style.space(10)
+      }
+      MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.connectRow(wifiRow.modelData)
+      }
+    }
+  }
+
+  // Passphrase prompt for a network the machine does not know yet.
+  Column {
+    visible: root.passwordSsid !== ""
+    width: parent.width
+    spacing: 6
+
+    Text {
+      textFormat: Text.PlainText
+      text: "Contraseña para " + root.passwordSsid
+      color: root.foreground
+      font.family: Style.font.family
+      font.pixelSize: Style.space(11)
+    }
+    Rectangle {
+      width: parent.width
+      height: 30
+      radius: 12
+      color: "transparent"
+      border.width: 1
+      border.color: root.hairline
+
+      TextInput {
+        id: wifiPasswordInput
+        anchors.fill: parent
+        anchors.leftMargin: 10
+        anchors.rightMargin: 10
+        verticalAlignment: TextInput.AlignVCenter
+        echoMode: TextInput.Password
+        color: root.foreground
+        selectionColor: root.accent
+        selectedTextColor: root.sheetBase
+        font.family: Style.font.family
+        font.pixelSize: Style.space(12)
+        selectByMouse: true
+        onTextChanged: root.passwordText = text
+        Keys.onReturnPressed: root.submitPassword()
+        Keys.onEnterPressed: root.submitPassword()
+      }
+    }
+    Row {
+      spacing: 6
+      Rectangle {
+        width: wifiConnectLabel.implicitWidth + 24
+        height: 24
+        radius: 12
+        color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.16)
+        border.width: 1
+        border.color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.42)
+        Text {
+          id: wifiConnectLabel
+          textFormat: Text.PlainText
+          anchors.centerIn: parent
+          text: "Conectar"
+          color: root.accent
+          font.family: Style.font.family
+          font.pixelSize: Style.space(10)
+        }
+        MouseArea {
+          anchors.fill: parent
+          cursorShape: Qt.PointingHandCursor
+          onClicked: root.submitPassword()
+        }
+      }
+      Rectangle {
+        width: wifiCancelLabel.implicitWidth + 24
+        height: 24
+        radius: 12
+        color: "transparent"
+        border.width: 1
+        border.color: root.hairline
+        Text {
+          id: wifiCancelLabel
+          textFormat: Text.PlainText
+          anchors.centerIn: parent
+          text: "Cancelar"
+          color: root.dim
+          font.family: Style.font.family
+          font.pixelSize: Style.space(10)
+        }
+        MouseArea {
+          anchors.fill: parent
+          cursorShape: Qt.PointingHandCursor
+          onClicked: { root.passwordSsid = ""; root.passwordText = "" }
+        }
+      }
+    }
+  }
+
   Item {
     width: parent.width
     height: 28
@@ -243,7 +411,84 @@ GlassSheet {
     if (connectivityChecksEnabled && kind !== "disconnected") Networking.checkConnectivity()
   }
 
-  onOpenedChanged: if (opened) refresh()
+  // ---- nearby networks: the same listing the first-party panel builds ----
+  property var wifiNetworks: []
+  property var scannerDevice: null
+  property string pendingSsid: ""
+  property string passwordSsid: ""
+  property string passwordText: ""
+
+  readonly property var wifiRows: NetModel.sortWifiRows(wifiNetworks)
+
+  function setScannerEnabled(enabled) {
+    var nextDevice = opened ? wifiDevice : null
+    if (scannerDevice && scannerDevice !== nextDevice) scannerDevice.scannerEnabled = false
+    scannerDevice = nextDevice
+    if (scannerDevice) scannerDevice.scannerEnabled = enabled
+  }
+
+  function networkForSsid(ssid) {
+    var list = wifiNetworkObjects || []
+    for (var i = 0; i < list.length; i++)
+      if (list[i] && list[i].name === ssid) return list[i]
+    return null
+  }
+
+  function syncWifiNetworks() {
+    var nets = []
+    var list = wifiNetworkObjects || []
+    for (var i = 0; i < list.length; i++) {
+      var row = NetModel.wifiRow(list[i])
+      if (row && row.ssid !== "") nets.push(row)
+    }
+    wifiNetworks = NetModel.sortWifiRows(nets)
+    if (pendingSsid !== "") {
+      var target = networkForSsid(pendingSsid)
+      if (!target || target.connected || !target.stateChanging) pendingSsid = ""
+    }
+  }
+
+  function requiresCredentials(security) {
+    return NetModel.requiresCredentials(security, WifiSecurityType.Open, WifiSecurityType.Owe)
+  }
+
+  function connectRow(row) {
+    var network = networkForSsid(row.ssid)
+    if (!network) return
+    if (network.connected) { network.disconnect(); return }
+    if (requiresCredentials(network.security) && !network.known) {
+      passwordSsid = row.ssid
+      passwordText = ""
+      return
+    }
+    pendingSsid = row.ssid
+    network.connect()
+  }
+
+  function submitPassword() {
+    var network = networkForSsid(passwordSsid)
+    if (!network || passwordText === "") return
+    pendingSsid = passwordSsid
+    network.connectWithPsk(passwordText)
+    passwordSsid = ""
+    passwordText = ""
+  }
+
+  onWifiNetworkObjectsChanged: syncWifiNetworks()
+  onWifiDeviceChanged: { if (opened) setScannerEnabled(true); syncWifiNetworks() }
+  onOpenedChanged: {
+    if (opened) {
+      refresh()
+      setScannerEnabled(true)
+      syncWifiNetworks()
+    } else {
+      setScannerEnabled(false)
+      passwordSsid = ""
+      passwordText = ""
+      pendingSsid = ""
+    }
+  }
+  Component.onDestruction: if (scannerDevice) scannerDevice.scannerEnabled = false
 
   Process {
     id: detailsProc
