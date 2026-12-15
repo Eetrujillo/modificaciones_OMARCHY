@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 · Iconos vivos — barra de estado oscura</title>
+<style>
+  :root{
+    --background:#1a1b26; --dark-bg:#13141c; --darker-bg:#0e0e14; --lighter-bg:#24283b;
+    --muted:#414868; --fg:#a9b1d6; --fg-dim:#565f89; --fg-bright:#c0caf5;
+    --accent:#7aa2f7; --red:#f7768e; --yellow:#e0af68; --green:#9ece6a; --cyan:#449dab;
+    --dur-fast:140ms; --dur-press:160ms; --dur-in:180ms; --dur-out:120ms; --dur-ping:220ms;
+    --dur-pulse:950ms; --dur-color:160ms;
+    --ease-out:cubic-bezier(.23,1,.32,1);
+    --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--darker-bg);color:var(--fg);font-family:var(--font)}
+  body{width:1440px;min-height:900px;padding:30px 40px 26px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:32px;margin-bottom:18px}
+  .eyebrow{margin:0 0 4px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg-dim)}
+  h1{margin:0;font-size:26px;font-weight:650;letter-spacing:-.01em;color:var(--fg-bright)}
+  .tradeoff{margin:0;max-width:520px;font-size:12px;line-height:1.55;color:var(--fg);text-align:right}
+  .tradeoff span{display:block;color:var(--fg-dim);font-size:11.5px;margin-top:3px}
+
+  /* ---------- simulación de escritorio ---------- */
+  .screen{position:relative;overflow:hidden;border:1px solid rgba(169,177,214,.14);height:212px;margin-bottom:20px}
+  .wall{position:absolute;inset:0;background:
+      radial-gradient(680px 300px at 78% 140%, rgba(122,162,247,.16), transparent 70%),
+      radial-gradient(520px 260px at 18% -30%, rgba(173,142,230,.12), transparent 70%),
+      linear-gradient(160deg,#13141c 0%,#1a1b26 55%,#0e0e14 100%);}
+  .bar{position:absolute;top:0;left:0;right:0;height:26px;display:flex;align-items:center;padding:0 6px;
+       background:var(--dark-bg);border-bottom:1px solid rgba(169,177,214,.10);font-size:12px;color:var(--fg)}
+  .bar-left,.bar-right{display:flex;align-items:center;gap:0}
+  .bar-right{margin-left:auto}
+  .bar-center{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;
+       color:var(--fg-bright);font-variant-numeric:tabular-nums;font-size:12px}
+  .bar-center .cities{display:flex;gap:5px;align-items:center}
+  .bar-center .city{width:4px;height:4px;border-radius:50%;background:var(--fg-dim)}
+  .bar-center .city.now{background:var(--accent)}
+  .bar-center .weather{color:var(--fg-dim);font-size:11px}
+  .slot{width:27px;height:26px;display:inline-grid;place-items:center;color:var(--fg);flex:none}
+  .slot svg{width:13px;height:13px;display:block}
+  .slot .txt{font-size:10px;letter-spacing:.02em;color:var(--fg-dim)}
+  .win{position:absolute;left:50%;top:78px;transform:translateX(-50%);width:560px;border:1px solid rgba(169,177,214,.10);
+       background:rgba(19,20,28,.72);padding:10px 14px;font-family:var(--mono);font-size:10.5px;line-height:1.7;color:var(--fg-dim)}
+  .win b{color:var(--accent);font-weight:500}
+  .win i{color:var(--fg);font-style:normal}
+  .caption{position:absolute;right:12px;bottom:10px;font-size:10.5px;color:var(--fg-dim);letter-spacing:.02em}
+
+  /* ---------- glifos e interacción ---------- */
+  .ic{position:relative;display:inline-grid;place-items:center;color:var(--fg);
+      transition:color var(--dur-color) var(--ease-out), opacity var(--dur-fast) cubic-bezier(.33,1,.68,1)}
+  .ic svg{display:block;width:100%;height:100%;transition:opacity var(--dur-color) var(--ease-out)}
+  .ic .on,.ic .off{transition:opacity var(--dur-color) var(--ease-out)}
+  .ic .alt{position:absolute;inset:0;display:grid;place-items:center;opacity:0}
+  .ring{position:absolute;inset:-34%;border-radius:50%;border:1.5px solid currentColor;opacity:0;pointer-events:none}
+
+  /* batería cargando */
+  #demo.is-charging .st-batt .ic{color:var(--green)}
+  #demo.is-charging .st-batt .ring{animation:chargePulse var(--dur-pulse) ease-in-out infinite}
+  @keyframes chargePulse{0%,100%{opacity:.32;transform:scale(.92)}50%{opacity:.8;transform:scale(1.05)}}
+
+  /* audio */
+  .eq{display:inline-flex;align-items:flex-end;gap:2px;height:9px;margin-left:2px}
+  .eq i{width:2px;height:100%;background:currentColor;transform-origin:bottom;transform:scaleY(.3);
+        animation:eqbar 700ms ease-in-out infinite}
+  .eq i:nth-child(2){animation-delay:110ms}
+  .eq i:nth-child(3){animation-delay:230ms}
+  @keyframes eqbar{0%,100%{transform:scaleY(.28)}50%{transform:scaleY(1)}}
+  #demo.is-muted .st-audio .ic{color:var(--fg-dim)}
+  #demo.is-muted .st-audio .eq i{animation:none;transform:scaleY(.12)}
+  #demo.is-muted .st-audio .ic .on{opacity:0}
+  #demo.is-muted .st-audio .ic .alt{opacity:1}
+
+  /* bluetooth */
+  #demo.bt-on .st-bt .ic{color:var(--accent)}
+  #demo:not(.bt-on) .st-bt .ic{color:var(--fg-dim)}
+  .st-bt .ic .alt{opacity:0}
+  #demo:not(.bt-on) .st-bt .ic .on{opacity:0}
+  #demo:not(.bt-on) .st-bt .ic .alt{opacity:1}
+  #demo.bt-on .st-bt .ping{animation:ping var(--dur-ping) var(--ease-out) 1}
+  @keyframes ping{from{opacity:.85;transform:scale(.95)}to{opacity:0;transform:scale(1.3)}}
+
+  /* red */
+  #demo.is-offline .st-net .ic{color:var(--fg-dim)}
+  .st-net .sigdot{position:absolute;right:-6px;top:50%;width:5px;height:5px;border-radius:50%;background:var(--yellow);
+       transform:translateY(-50%) scale(.7);opacity:0;transition:opacity var(--dur-in) var(--ease-out), transform var(--dur-in) var(--ease-out)}
+  #demo.is-offline .st-net .sigdot{opacity:1;transform:translateY(-50%) scale(1)}
+  #demo.is-offline .st-net .ic svg{opacity:.55}
+
+  /* press feedback (0.9, 160ms) */
+  .btn:active .ic{transform:scale(.9)}
+  .ic{transition-property:color,transform}
+  .btn:active{transform:scale(.98)}
+
+  /* ---------- zoom + tarjetas ---------- */
+  .zoom{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}
+  .card{border:1px solid rgba(169,177,214,.14);background:var(--background);padding:14px 16px}
+  .card h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-bright);display:flex;align-items:center;gap:8px}
+  .card h2 small{font-family:var(--mono);font-size:10px;font-weight:400;color:var(--fg-dim)}
+  .stage{height:104px;display:grid;place-items:center;background:var(--dark-bg);border:1px solid rgba(169,177,214,.10);margin:12px 0 10px}
+  .stage .ic{width:38px;height:38px}
+  .stage .ic svg{width:38px;height:38px}
+  .stage .pile{display:flex;align-items:center;gap:9px}
+  .stage .pile .ic{width:30px;height:30px}
+  .stage .pile .ic svg{width:30px;height:30px}
+  .stage .eq{height:14px;gap:3px;margin-left:0}
+  .stage .eq i{width:3px}
+  .state-line{margin:0 0 4px;font-size:12px;color:var(--fg)}
+  .spec{margin:0;font-family:var(--mono);font-size:10px;line-height:1.6;color:var(--fg-dim)}
+  .legend{display:flex;gap:12px;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(169,177,214,.12);font-size:10.5px;color:var(--fg-dim)}
+  .legend b{color:var(--fg);font-weight:600}
+
+  /* ---------- controles ---------- */
+  .controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid rgba(169,177,214,.14);background:var(--dark-bg);padding:12px 14px}
+  .controls p{margin:0 12px 0 0;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg-dim)}
+  .tog{appearance:none;border:1px solid rgba(169,177,214,.4);background:rgba(169,177,214,.04);color:var(--fg);
+       font-family:var(--font);font-size:11.5px;padding:6px 11px;cursor:pointer;border-radius:0;
+       transition:background var(--dur-fast),border-color var(--dur-fast),color var(--dur-fast)}
+  .tog:hover{background:rgba(169,177,214,.08);border-color:rgba(169,177,214,.25)}
+  .tog:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .tog[aria-pressed="true"]{background:rgba(169,177,214,.18);border-color:var(--accent);color:var(--accent)}
+  footer{margin-top:14px;font-family:var(--mono);font-size:10px;color:var(--fg-dim)}
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important}
+    .ic,.ic svg,.sigdot{transition:none!important}
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-tray" viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 11l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-batt" viewBox="0 0 24 24"><rect x="2.5" y="7.5" width="16" height="9" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="4.3" y="9.3" width="9.4" height="5.4" rx="1" fill="currentColor"/><path d="M20.6 10.3v3.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-batt-low" viewBox="0 0 24 24"><rect x="2.5" y="7.5" width="16" height="9" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="4.3" y="9.3" width="3.4" height="5.4" rx="1" fill="currentColor"/><path d="M20.6 10.3v3.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 24 24"><path d="M4 9.6h3l3.6-3.2v11.2L7 14.4H4z" fill="currentColor"/><path d="M13.6 9.2a4 4 0 0 1 0 5.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M16.2 6.6a7.4 7.4 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.6h3l3.6-3.2v11.2L7 14.4H4z" fill="currentColor"/><path d="M14 9.5l5 5M19 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-bt" viewBox="0 0 24 24"><path d="M8 7.4l8 9-4 3.6V4l4 3.6-8 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bt-off" viewBox="0 0 24 24"><path d="M8 7.4l8 9-4 3.6V4l4 3.6-8 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><path d="M3.5 3.5l17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3.6 9.2a12 12 0 0 1 16.8 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M6.6 12.5a7.7 7.7 0 0 1 10.8 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M9.5 15.8a3.6 3.6 0 0 1 5 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="19" r="1.15" fill="currentColor"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3.6" y="5.6" width="16.8" height="11" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 20h6M12 16.6V20" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M13.4 2.8 6 13.4h4.7L9.6 21.2 18 10.4h-5l.4-7.6z" fill="currentColor"/></symbol>
+  <symbol id="i-agents" viewBox="0 0 24 24"><path d="M12 3.2l1.9 5.4 5.4 1.9-5.4 1.9L12 17.8l-1.9-5.4L4.7 10.5l5.4-1.9L12 3.2z" fill="currentColor"/></symbol>
+  <symbol id="i-gentle" viewBox="0 0 24 24"><path d="M12 4.4l7 7.6-7 7.6-7-7.6z" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+</svg>
+
+<header>
+  <div>
+    <p class="eyebrow">Dirección A · candidata 01 · barra de estado</p>
+    <h1>Iconos vivos</h1>
+  </div>
+  <p class="tradeoff">La misma silueta de barra: cada icono reacciona a su estado real, sin agregar estructura.
+    <span>Tradeoff: suma movimiento a la barra; conviene que respete <code>omarchy toggle animations</code>.</span></p>
+</header>
+
+<div id="demo" class="is-charging bt-on">
+
+  <!-- escritorio simulado -->
+  <section class="screen" aria-label="Escritorio simulado con la barra arriba">
+    <div class="wall" aria-hidden="true"></div>
+    <div class="win" aria-hidden="true">
+      <div><b>trujillo@arch</b> <i>~</i></div>
+      <div><i>omarchy bar move omarchy.clock --section right</i></div>
+      <div><i>haciendo la barra un poco más tuya…</i></div>
+    </div>
+    <nav class="bar" aria-label="Barra de estado">
+      <span class="bar-left">
+        <span class="slot btn"><span class="ic" style="width:13px;height:13px"><svg><use href="#i-menu"/></svg></span></span>
+      </span>
+      <span class="bar-center">
+        <span class="cities" aria-hidden="true"><i class="city now"></i><i class="city"></i><i class="city"></i></span>
+        <span>sábado 15:23</span>
+        <span class="weather">Bogotá 17° nublado</span>
+      </span>
+      <span class="bar-right">
+        <span class="slot" title="Bandeja"><span class="ic" style="width:13px;height:13px"><svg><use href="#i-tray"/></svg></span></span>
+        <span class="slot" title="Teclado"><span class="txt">US</span></span>
+        <span class="slot" title="Agentes"><span class="ic" style="width:13px;height:13px"><svg><use href="#i-agents"/></svg></span></span>
+        <span class="slot" title="Gentle"><span class="ic" style="width:13px;height:13px"><svg><use href="#i-gentle"/></svg></span></span>
+
+        <span class="slot st-bt btn" title="Bluetooth">
+          <span class="ic" style="width:13px;height:13px">
+            <i class="ring ping" aria-hidden="true"></i>
+            <svg class="on"><use href="#i-bt"/></svg>
+            <span class="alt"><svg style="width:13px;height:13px"><use href="#i-bt-off"/></svg></span>
+          </span>
+        </span>
+        <span class="slot st-net btn" title="Red">
+          <span class="ic" style="width:13px;height:13px">
+            <svg><use href="#i-wifi"/></svg>
+            <i class="sigdot" aria-hidden="true"></i>
+          </span>
+        </span>
+        <span class="slot st-audio btn" title="Audio">
+          <span class="ic" style="width:13px;height:13px">
+            <svg class="on"><use href="#i-audio"/></svg>
+            <span class="alt"><svg style="width:13px;height:13px"><use href="#i-mute"/></svg></span>
+          </span>
+        </span>
+        <span class="slot btn" title="Monitor"><span class="ic" style="width:13px;height:13px"><svg><use href="#i-monitor"/></svg></span></span>
+        <span class="slot st-batt btn" title="Batería 78 %">
+          <span class="ic" style="width:13px;height:13px">
+            <i class="ring" aria-hidden="true"></i>
+            <svg><use href="#i-batt"/></svg>
+          </span>
+        </span>
+      </span>
+    </nav>
+    <p class="caption">barra real, escala 1:1 · 26 px de alto · slot 27 px</p>
+  </section>
+
+  <!-- zoom por icono -->
+  <section class="zoom" aria-label="Zoom de estados y animaciones">
+
+    <article class="card st-batt">
+      <h2>Batería <small>omarchy.power</small></h2>
+      <div class="stage">
+        <span class="ic">
+          <i class="ring" aria-hidden="true"></i>
+          <svg><use href="#i-batt"/></svg>
+        </span>
+      </div>
+      <p class="state-line" data-batt>78 % · cargando</p>
+      <p class="spec">halo: opacidad .32↔.8, escala .92↔1.05<br>950 ms · InOutSine (ya existe en el popup)</p>
+      <div class="legend"><span><b>En carga</b> halo verde</span><span><b>Descargando</b> sin halo</span></div>
+    </article>
+
+    <article class="card st-audio">
+      <h2>Audio <small>omarchy.audio</small></h2>
+      <div class="stage">
+        <span class="pile">
+          <span class="ic">
+            <svg class="on"><use href="#i-audio"/></svg>
+            <span class="alt"><svg style="width:30px;height:30px"><use href="#i-mute"/></svg></span>
+          </span>
+          <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+        </span>
+      </div>
+      <p class="state-line" data-audio>Volumen 42 % · reproduciendo</p>
+      <p class="spec">ecualizador: scaleY .28↔1, 700 ms<br>defasaje 110 ms · mute: crossfade 160 ms</p>
+      <div class="legend"><span><b>Sonando</b> 3 barras</span><span><b>Muteado</b> glifo mute + atenuado</span></div>
+    </article>
+
+    <article class="card st-bt">
+      <h2>Bluetooth <small>omarchy.bluetooth</small></h2>
+      <div class="stage">
+        <span class="ic">
+          <i class="ring ping" aria-hidden="true"></i>
+          <svg class="on"><use href="#i-bt"/></svg>
+          <span class="alt"><svg style="width:38px;height:38px"><use href="#i-bt-off"/></svg></span>
+        </span>
+      </div>
+      <p class="state-line" data-bt>Conectado · Sony WH-1000XM5</p>
+      <p class="spec">anillo ping: opacidad .85→0, escala .95→1.3<br>220 ms · easeOut al conectar</p>
+      <div class="legend"><span><b>Conectado</b> acento + ping</span><span><b>Apagado</b> tachado y atenuado</span></div>
+    </article>
+
+    <article class="card st-net">
+      <h2>Red <small>omarchy.network</small></h2>
+      <div class="stage">
+        <span class="ic">
+          <svg><use href="#i-wifi"/></svg>
+          <i class="sigdot" aria-hidden="true"></i>
+        </span>
+      </div>
+      <p class="state-line" data-net>Wi‑Fi · señal 4/4 · casa-5g</p>
+      <p class="spec">cambio de glifo: crossfade 160 ms<br>sin red: punto ámbar entra 180 ms</p>
+      <div class="legend"><span><b>Conectado</b> glifo según señal</span><span><b>Sin red</b> atenuado + punto ámbar</span></div>
+    </article>
+  </section>
+
+  <!-- controles -->
+  <section class="controls" aria-label="Simulador de estados">
+    <p>Simulá estados</p>
+    <button class="tog" type="button" data-toggle="is-charging" aria-pressed="true">Cargando</button>
+    <button class="tog" type="button" data-toggle="is-muted" aria-pressed="false">Audio muteado</button>
+    <button class="tog" type="button" data-toggle="bt-on" aria-pressed="true">Bluetooth conectado</button>
+    <button class="tog" type="button" data-toggle="is-offline" aria-pressed="false">Wi‑Fi sin red</button>
+  </section>
+
+</div>
+
+<footer>implementación: omarchy plugin clone omarchy.power / omarchy.audio / omarchy.bluetooth / omarchy.network → iconComponent en BarIconButton</footer>
+
+<script>
+(function(){
+  var demo = document.getElementById('demo');
+  var texts = {
+    'is-charging': document.querySelector('[data-batt]'),
+    'is-muted': document.querySelector('[data-audio]'),
+    'bt-on': document.querySelector('[data-bt]'),
+    'is-offline': document.querySelector('[data-net]')
+  };
+  function label(cls, on){
+    var el = texts[cls]; if(!el) return;
+    if(cls === 'is-charging') el.textContent = on ? '78 % · cargando' : '78 % · descargando';
+    if(cls === 'is-muted') el.textContent = on ? 'Muteado · volumen 42 %' : 'Volumen 42 % · reproduciendo';
+    if(cls === 'bt-on') el.textContent = on ? 'Conectado · Sony WH-1000XM5' : 'Apagado';
+    if(cls === 'is-offline') el.textContent = on ? 'Sin red · reconectando' : 'Wi‑Fi · señal 4/4 · casa-5g';
+  }
+  document.querySelectorAll('.tog').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var cls = btn.getAttribute('data-toggle');
+      var on = !demo.classList.contains(cls);
+      demo.classList.toggle(cls, on);
+      btn.setAttribute('aria-pressed', String(on));
+      label(cls, on);
+      if(cls === 'bt-on' && on){
+        document.querySelectorAll('.st-bt .ping').forEach(function(ring){
+          ring.style.animation = 'none';
+          void ring.offsetWidth;
+          ring.style.animation = '';
+        });
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>

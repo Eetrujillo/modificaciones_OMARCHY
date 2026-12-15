@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "4r1brl1s",
+      "file": "04-capsula-continua.html",
+      "selector": "#sheet",
+      "excerpt": "Batería 78 % Cargando sí · 65 W Perfil Balanceado Descarga estimada 2 h 10 min perfil balanceado 2 h 10 min",
+      "comment": "para la bateria lo mismo mismas funciones con los datos que se muestran pero cambia el diseño",
+      "createdAt": "2026-12-15T15:41:43.896Z",
+      "status": "resolved",
+      "sentAt": "2026-12-15T15:41:43.907Z",
+      "resolvedAt": "2026-12-15T16:06:03.480Z",
+      "resolution": "Batería implementada en BatterySheet.qml con su diseño propio (celda segmentada con flujo de carga, % grande, pastillas de perfil, tejas Perfil y tiempo) y las funciones/datos del panel nativo"
+    }
+  ]
+}

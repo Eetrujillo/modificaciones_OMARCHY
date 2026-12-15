@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 · Cápsula continua — barra de estado oscura</title>
+<style>
+  :root{
+    --background:#1a1b26; --dark-bg:#13141c; --darker-bg:#0e0e14; --lighter-bg:#24283b;
+    --muted:#414868; --fg:#a9b1d6; --fg-dim:#565f89; --fg-bright:#c0caf5;
+    --accent:#7aa2f7; --red:#f7768e; --yellow:#e0af68; --green:#9ece6a; --cyan:#449dab;
+    --dur-fast:140ms; --dur-press:160ms; --dur-in:180ms; --dur-out:120ms; --dur-pulse:2400ms;
+    --ease-out:cubic-bezier(.23,1,.32,1);
+    --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--darker-bg);color:var(--fg);font-family:var(--font)}
+  body{width:1440px;min-height:900px;padding:30px 40px 26px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:32px;margin-bottom:18px}
+  .eyebrow{margin:0 0 4px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg-dim)}
+  h1{margin:0;font-size:26px;font-weight:650;letter-spacing:-.01em;color:var(--fg-bright)}
+  .tradeoff{margin:0;max-width:520px;font-size:12px;line-height:1.55;color:var(--fg);text-align:right}
+  .tradeoff span{display:block;color:var(--fg-dim);font-size:11.5px;margin-top:3px}
+
+  .screen{position:relative;overflow:hidden;border:1px solid rgba(169,177,214,.14);height:420px;margin-bottom:18px}
+  .wall{position:absolute;inset:0;background:
+      radial-gradient(760px 320px at 78% 130%, rgba(122,162,247,.20), transparent 70%),
+      radial-gradient(520px 300px at 10% -20%, rgba(173,142,230,.14), transparent 70%),
+      linear-gradient(160deg,#13141c 0%,#1a1b26 55%,#0e0e14 100%);}
+  .wall:after{content:"";position:absolute;inset:0;background:
+      repeating-linear-gradient(90deg, rgba(169,177,214,.035) 0 1px, transparent 1px 46px),
+      repeating-linear-gradient(0deg, rgba(169,177,214,.03) 0 1px, transparent 1px 46px);}
+  .bar{position:absolute;z-index:3;top:0;left:0;right:0;height:26px;display:flex;align-items:center;padding:0 6px;
+       background:var(--dark-bg);border-bottom:1px solid rgba(169,177,214,.10);font-size:12px;color:var(--fg)}
+  .bar-right{margin-left:auto;display:flex;align-items:center}
+  .bar-center{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;
+       color:var(--fg-bright);font-variant-numeric:tabular-nums}
+  .bar-center .weather{color:var(--fg-dim);font-size:11px}
+  .slot{width:27px;height:26px;display:inline-grid;place-items:center;color:var(--fg);flex:none}
+  .slot svg{width:13px;height:13px;display:block}
+  .slot .txt{font-size:10px;color:var(--fg-dim)}
+  .bar .sep{width:1px;height:12px;background:rgba(169,177,214,.14);margin:0 6px}
+  .caption{position:absolute;left:40px;bottom:18px;font-family:var(--mono);font-size:10.5px;color:var(--fg-dim)}
+  .caption b{color:var(--fg);font-weight:500}
+
+  /* ---------- la cápsula (idéntica a 02) ---------- */
+  .cap{--slot:27px; --pad:3px; --edge:1px; --h:24px;
+       position:relative;display:inline-flex;align-items:center;height:var(--h);padding:0 var(--pad);
+       border-radius:999px;
+       background:linear-gradient(180deg, rgba(36,40,59,.62), rgba(14,14,20,.78));
+       border:1px solid rgba(169,177,214,.16);
+       box-shadow: inset 0 1px 0 rgba(255,255,255,.055), inset 0 -1px 0 rgba(0,0,0,.45), 0 8px 18px rgba(0,0,0,.35);
+       backdrop-filter: blur(14px) saturate(1.2);
+       transition:border-color var(--dur-in) var(--ease-out), box-shadow var(--dur-in) var(--ease-out)}
+  .cap .ind{position:absolute;z-index:0;left:var(--pad);top:var(--edge);bottom:var(--edge);width:var(--slot);
+       border-radius:999px;background:rgba(122,162,247,.16);border:1px solid rgba(122,162,247,.55);
+       box-shadow:0 0 12px rgba(122,162,247,.22);
+       transform:translateX(calc(var(--i,3) * var(--slot)));
+       transition:transform var(--dur-in) var(--ease-out)}
+  .cap .cbtn{position:relative;z-index:1;width:var(--slot);height:100%;display:grid;place-items:center;
+       background:none;border:0;padding:0;cursor:pointer;color:var(--fg);
+       transition:color var(--dur-press) var(--ease-out), transform var(--dur-in) var(--ease-out)}
+  .cap .cbtn svg{width:13px;height:13px;display:block}
+  .cap .cbtn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:999px}
+  .cap .cbtn[aria-pressed="true"]{color:var(--accent)}
+  .cap .cbtn .off{display:none}
+  .cap .cbtn.is-off{color:var(--fg-dim)}
+  .cap .cbtn.is-off .on{display:none}
+  .cap .cbtn.is-off .off{display:block}
+  .cap .cbtn:active{transform:scale(.94)}
+  .cap.zoom{--slot:62px; --pad:5px; --edge:2px; --h:56px}
+  .cap.zoom .cbtn svg{width:24px;height:24px}
+
+  #demo.critical .cap{border-color:rgba(224,175,104,.55); animation:crit var(--dur-pulse) ease-in-out infinite}
+  #demo.critical .cap .ind{border-color:rgba(224,175,104,.6); background:rgba(224,175,104,.14); box-shadow:0 0 14px rgba(224,175,104,.18)}
+  #demo.critical .cap .cbtn[aria-pressed="true"]{color:var(--yellow)}
+  @keyframes crit{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.055), 0 0 0 rgba(224,175,104,0)}
+                  50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.055), 0 0 16px rgba(224,175,104,.28)}}
+  #demo.critical .sheet{border-color:rgba(224,175,104,.34)}
+  #demo.critical .sheet .meter i{background:var(--yellow)}
+
+  /* ---------- el panel: la misma lámina que baja de la cápsula ---------- */
+  .anchor{position:absolute;z-index:2;top:26px;right:96px}
+  .sheet{position:relative;width:300px;margin-top:-12px;padding:22px 14px 12px;
+       border-radius:22px;
+       background:linear-gradient(180deg, rgba(36,40,59,.58), rgba(14,14,20,.74));
+       border:1px solid rgba(169,177,214,.16);
+       box-shadow: inset 0 1px 0 rgba(255,255,255,.055), inset 0 -1px 0 rgba(0,0,0,.40), 0 18px 34px rgba(0,0,0,.40);
+       backdrop-filter: blur(14px) saturate(1.2);
+       transform-origin:top right;
+       animation:sheet var(--dur-in) var(--ease-out)}
+  @keyframes sheet{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:none}}
+  .sheet .head{display:flex;align-items:baseline;justify-content:space-between;margin:0 6px 10px}
+  .sheet .head h3{margin:0;font-size:12px;font-weight:600;color:var(--fg-bright)}
+  .sheet .head span{font-family:var(--mono);font-size:10px;color:var(--fg-dim)}
+  .sheet .meter{height:4px;border-radius:999px;background:rgba(169,177,214,.12);margin:0 6px 12px;overflow:hidden}
+  .sheet .meter i{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width 320ms var(--ease-out)}
+  .sheet .row{height:28px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-radius:999px;
+       font-size:11.5px;color:var(--fg)}
+  .sheet .row span:last-child{color:var(--fg-dim);font-size:11px;font-variant-numeric:tabular-nums}
+  .sheet .row.sel{background:rgba(122,162,247,.13);box-shadow:inset 0 0 0 1px rgba(122,162,247,.42);color:var(--accent)}
+  .sheet .row.sel span:last-child{color:var(--fg-bright)}
+  .sheet .foot{margin:8px 6px 0;padding-top:8px;border-top:1px solid rgba(169,177,214,.10);
+       font-family:var(--mono);font-size:10px;color:var(--fg-dim);display:flex;justify-content:space-between}
+
+  /* ---------- batería: diseño propio dentro de la misma lámina ---------- */
+  .sheet.batt{padding:16px 14px 12px}
+  .batt-head{display:flex;align-items:baseline;justify-content:space-between;margin:0 2px 12px}
+  .batt-head h3{margin:0;font-size:12px;font-weight:600;color:var(--fg-bright)}
+  .batt-head span{font-family:var(--mono);font-size:10px;color:var(--accent)}
+  .cell{position:relative;height:64px;border-radius:16px;overflow:hidden;
+        border:1px solid rgba(169,177,214,.22);
+        background:linear-gradient(180deg, rgba(14,14,20,.55), rgba(14,14,20,.30));
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+  .cell:before{content:"";position:absolute;right:0;top:50%;transform:translateY(-50%);width:3px;height:22px;
+        border-radius:0 3px 3px 0;background:rgba(169,177,214,.35)}
+  .cell-fill{position:absolute;left:3px;top:3px;bottom:3px;border-radius:13px;
+        background:linear-gradient(90deg, rgba(122,162,247,.30), rgba(122,162,247,.62));
+        box-shadow:0 0 18px rgba(122,162,247,.22);
+        transition:width 320ms var(--ease-out), background 220ms}
+  .cell-ticks{position:absolute;inset:0;pointer-events:none;
+        background:repeating-linear-gradient(90deg, transparent 0 17px, rgba(14,14,20,.85) 17px 19px)}
+  .cell-flow{position:absolute;inset:3px;border-radius:13px;pointer-events:none;
+        background:linear-gradient(100deg, transparent 30%, rgba(255,255,255,.16) 50%, transparent 70%);
+        background-size:220% 100%;animation:flow 1400ms linear infinite}
+  @keyframes flow{from{background-position:120% 0}to{background-position:-120% 0}}
+  .cell-pct{position:absolute;right:12px;top:50%;transform:translateY(-50%);
+        font-family:var(--mono);font-size:24px;font-weight:600;color:var(--fg-bright);
+        font-variant-numeric:tabular-nums;text-shadow:0 1px 6px rgba(8,8,12,.6)}
+  .batt-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+  .stat{border:1px solid rgba(169,177,214,.16);border-radius:12px;padding:9px 10px;
+        background:linear-gradient(180deg, rgba(36,40,59,.42), rgba(14,14,20,.58))}
+  .stat .stat-l{display:block;font-family:var(--mono);font-size:8.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-dim)}
+  .stat .stat-v{display:block;margin-top:3px;font-size:12px;color:var(--fg-bright);font-variant-numeric:tabular-nums}
+  #demo.critical .cell-fill{background:linear-gradient(90deg, rgba(224,175,104,.30), rgba(224,175,104,.66));box-shadow:0 0 18px rgba(224,175,104,.22)}
+  #demo.critical .batt-head span{color:var(--yellow)}
+
+  .stage{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;margin-bottom:18px}
+  .panel{border:1px solid rgba(169,177,214,.14);background:var(--background);padding:16px}
+  .panel h2{margin:0 0 12px;font-size:13px;font-weight:600;color:var(--fg-bright);display:flex;gap:8px;align-items:center}
+  .panel h2 small{font-family:var(--mono);font-size:10px;font-weight:400;color:var(--fg-dim)}
+  .zoom-stage{height:150px;display:grid;place-items:center;background:
+      radial-gradient(360px 120px at 50% 30%, rgba(122,162,247,.10), transparent 70%), var(--dark-bg);
+      border:1px solid rgba(169,177,214,.10);margin-bottom:12px}
+  .note{margin:0;font-family:var(--mono);font-size:10px;line-height:1.65;color:var(--fg-dim)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px dashed rgba(169,177,214,.12);font-size:10.5px;color:var(--fg-dim)}
+  .legend b{color:var(--fg);font-weight:600}
+  .pieces{display:grid;gap:10px}
+  .piece{border:1px solid rgba(169,177,214,.10);background:var(--dark-bg);padding:10px 12px;font-size:11px;color:var(--fg-dim);display:flex;justify-content:space-between;gap:10px}
+  .piece b{color:var(--fg);font-weight:500}
+
+  .controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid rgba(169,177,214,.14);background:var(--dark-bg);padding:12px 14px}
+  .controls p{margin:0 12px 0 0;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg-dim)}
+  .tog{appearance:none;border:1px solid rgba(169,177,214,.4);background:rgba(169,177,214,.04);color:var(--fg);
+       font-size:11.5px;padding:6px 11px;cursor:pointer;border-radius:0;font-family:var(--font);
+       transition:background var(--dur-fast),border-color var(--dur-fast),color var(--dur-fast)}
+  .tog:hover{background:rgba(169,177,214,.08);border-color:rgba(169,177,214,.25)}
+  .tog:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .tog[aria-pressed="true"]{background:rgba(169,177,214,.18);border-color:var(--accent);color:var(--accent)}
+  footer{margin-top:14px;font-family:var(--mono);font-size:10px;color:var(--fg-dim)}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}.cap,.cap .ind,.cap .cbtn,.sheet,.sheet .meter i{transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-tray" viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 11l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-batt" viewBox="0 0 24 24"><rect x="2.5" y="7.5" width="16" height="9" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="4.3" y="9.3" width="9.4" height="5.4" rx="1" fill="currentColor"/><path d="M20.6 10.3v3.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 24 24"><path d="M4 9.6h3l3.6-3.2v11.2L7 14.4H4z" fill="currentColor"/><path d="M13.6 9.2a4 4 0 0 1 0 5.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M16.2 6.6a7.4 7.4 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.6h3l3.6-3.2v11.2L7 14.4H4z" fill="currentColor"/><path d="M14 9.5l5 5M19 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-bt" viewBox="0 0 24 24"><path d="M8 7.4l8 9-4 3.6V4l4 3.6-8 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bt-off" viewBox="0 0 24 24"><path d="M8 7.4l8 9-4 3.6V4l4 3.6-8 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><path d="M3.5 3.5l17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3.6 9.2a12 12 0 0 1 16.8 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M6.6 12.5a7.7 7.7 0 0 1 10.8 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M9.5 15.8a3.6 3.6 0 0 1 5 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="19" r="1.15" fill="currentColor"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3.6" y="5.6" width="16.8" height="11" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 20h6M12 16.6V20" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-agents" viewBox="0 0 24 24"><path d="M12 3.2l1.9 5.4 5.4 1.9-5.4 1.9L12 17.8l-1.9-5.4L4.7 10.5l5.4-1.9L12 3.2z" fill="currentColor"/></symbol>
+  <symbol id="i-gentle" viewBox="0 0 24 24"><path d="M12 4.4l7 7.6-7 7.6-7-7.6z" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+</svg>
+
+<header>
+  <div>
+    <p class="eyebrow">Cápsula oscura · nueva dirección 04 · barra de estado</p>
+    <h1>Cápsula continua</h1>
+  </div>
+  <p class="tradeoff">El panel es la misma lámina de vidrio de la cápsula que se derrama hacia abajo: mismo material, mismo radio, sin borde de acento ni flecha.
+    <span>Tradeoff: continúa la cápsula y desaparece la costura; el panel pesa visualmente más cerca de la barra.</span></p>
+</header>
+
+<div id="demo">
+
+  <section class="screen" aria-label="Escritorio simulado con la cápsula abierta">
+    <div class="wall" aria-hidden="true"></div>
+    <nav class="bar" aria-label="Barra de estado">
+      <span class="slot"><svg><use href="#i-menu"/></svg></span>
+      <span class="bar-center"><span>sábado 15:23</span><span class="weather">Bogotá 17° nublado</span></span>
+      <span class="bar-right">
+        <span class="slot" title="Bandeja"><svg><use href="#i-tray"/></svg></span>
+        <span class="slot" title="Teclado"><span class="txt">US</span></span>
+        <span class="slot" title="Agentes"><svg><use href="#i-agents"/></svg></span>
+        <span class="slot" title="Gentle"><svg><use href="#i-gentle"/></svg></span>
+        <span class="slot" title="Monitor"><svg><use href="#i-monitor"/></svg></span>
+        <span class="sep" aria-hidden="true"></span>
+        <div class="cap" role="group" aria-label="Estados del sistema" style="--i:3">
+          <span class="ind" aria-hidden="true"></span>
+          <button class="cbtn" type="button" data-key="bt" aria-pressed="false" aria-label="Bluetooth">
+            <svg class="on"><use href="#i-bt"/></svg><svg class="off"><use href="#i-bt-off"/></svg>
+          </button>
+          <button class="cbtn" type="button" data-key="net" aria-pressed="false" aria-label="Red">
+            <svg class="on"><use href="#i-wifi"/></svg><svg class="off"><use href="#i-wifi"/></svg>
+          </button>
+          <button class="cbtn" type="button" data-key="audio" aria-pressed="false" aria-label="Audio">
+            <svg class="on"><use href="#i-audio"/></svg><svg class="off"><use href="#i-mute"/></svg>
+          </button>
+          <button class="cbtn" type="button" data-key="batt" aria-pressed="true" aria-label="Batería">
+            <svg class="on"><use href="#i-batt"/></svg><svg class="off"><use href="#i-batt"/></svg>
+          </button>
+        </div>
+      </span>
+    </nav>
+
+    <div class="anchor">
+      <div class="sheet" id="sheet" aria-live="polite">
+        <div class="head"><h3 id="s-title">Batería</h3><span id="s-code">78 %</span></div>
+        <div class="meter"><i id="s-meter" style="width:78%"></i></div>
+        <div id="s-body"></div>
+        <div class="foot"><span id="s-foot-l">perfil balanceado</span><span id="s-foot-r">2 h 10 min</span></div>
+      </div>
+    </div>
+
+    <p class="caption">barra 1:1 · la lámina arranca <b>debajo de la cápsula</b> (top 26, margen −12) y comparte su gradiente y su blur</p>
+  </section>
+
+  <section class="stage">
+    <div class="panel">
+      <h2>Cápsula en detalle <small>sin cambios · crítico incluido</small></h2>
+      <div class="zoom-stage">
+        <div class="cap zoom" role="group" aria-label="Estados del sistema (zoom)" style="--i:3">
+          <span class="ind" aria-hidden="true"></span>
+          <button class="cbtn" type="button" data-key="bt" aria-pressed="false" aria-label="Bluetooth">
+            <svg class="on"><use href="#i-bt"/></svg><svg class="off"><use href="#i-bt-off"/></svg>
+          </button>
+          <button class="cbtn" type="button" data-key="net" aria-pressed="false" aria-label="Red">
+            <svg class="on"><use href="#i-wifi"/></svg><svg class="off"><use href="#i-wifi"/></svg>
+          </button>
+          <button class="cbtn" type="button" data-key="audio" aria-pressed="false" aria-label="Audio">
+            <svg class="on"><use href="#i-audio"/></svg><svg class="off"><use href="#i-mute"/></svg>
+          </button>
+          <button class="cbtn" type="button" data-key="batt" aria-pressed="true" aria-label="Batería">
+            <svg class="on"><use href="#i-batt"/></svg><svg class="off"><use href="#i-batt"/></svg>
+          </button>
+        </div>
+      </div>
+      <p class="note">indicador: translateX 180 ms · easeOut (0.23, 1, 0.32, 1)<br>
+        vidrio: #24283b→#0e0e14 al 58–74 % + blur 14 px + saturate 1.2<br>
+        crítico: borde ámbar #e0af68, pulso 2400 ms InOutSine</p>
+      <div class="legend"><span><b>Activo</b> indicador + glifo accent</span><span><b>Apagado</b> glifo atenuado</span><span><b>Crítico</b> borde ámbar</span></div>
+    </div>
+
+    <div class="panel">
+      <h2>Qué cambió en el panel <small>vs. el panel anclado</small></h2>
+      <div class="pieces">
+        <div class="piece"><b>Sin contenedor cuadrado</b><span>la lámina tiene radio 22 px y nace de la cápsula</span></div>
+        <div class="piece"><b>Sin borde 2 px accent</b><span>hairline 1 px al 16 % como la cápsula</span></div>
+        <div class="piece"><b>Sin flecha</b><span>el mismo vidrio conecta cápsula y panel</span></div>
+        <div class="piece"><b>Filas en píldora</b><span>la fila activa es un pill accent al 13 %</span></div>
+        <div class="piece"><b>Meter fino</b><span>barra de 4 px con radio total, 320 ms OutCubic</span></div>
+        <div class="piece"><b>Entrada</b><span>opacity 0→1 y scale .97→1, 180 ms easeOut, origen arriba</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="controls" aria-label="Simulador de estados">
+    <p>Simulá estados</p>
+    <button class="tog" type="button" data-toggle="critical" aria-pressed="false">Estado crítico (batería &lt; 15 % · sin red)</button>
+    <button class="tog" type="button" data-toggle="all-off" aria-pressed="false">Todo apagado (bt · audio)</button>
+  </section>
+
+</div>
+
+<footer>implementación: contenedor propio en ~/.config/omarchy/plugins/trujillo.capsule + clones de los 4 paneles como contenido</footer>
+
+<script>
+(function(){
+  var demo = document.getElementById('demo');
+  var panels = {
+    batt: { title:'Batería', code:'78 %', meter:78, rows:[['Cargando','sí · 65 W'],['Perfil','Balanceado'],['Descarga estimada','2 h 10 min']], footL:'perfil balanceado', footR:'2 h 10 min' },
+    audio: { title:'Audio', code:'42 %', meter:42, rows:[['Volumen','42 %'],['Salida','Parlantes internos'],['Micrófono','Silenciado']], footL:'salida activa', footR:'parlantes' },
+    net: { title:'Red', code:'4/4', meter:88, rows:[['Wi‑Fi','casa-5g'],['IP','192.168.1.42'],['DNS','Cloudflare']], footL:'señal 88 %', footR:'192.168.1.42' },
+    bt: { title:'Bluetooth', code:'2', meter:82, rows:[['Sony WH-1000XM5','82 %'],['AirPods Pro','olvidado'],['Adaptador','encendido']], footL:'2 dispositivos', footR:'82 %' }
+  };
+  // La batería conserva los mismos datos y funciones, con su propio diseño:
+  // celda segmentada con flujo de carga, porcentaje grande y dos tejas de datos.
+  var battSpec = { pct:78, state:'Cargando · 65 W', profile:'Balanceado', estimateLabel:'Descarga estimada', estimate:'2 h 10 min', footL:'perfil balanceado', footR:'2 h 10 min' };
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function render(key){
+    var p = panels[key];
+    var sheet = document.getElementById('sheet');
+    sheet.classList.toggle('batt', key === 'batt');
+    if (key === 'batt') {
+      var fillWidth = 'calc((100% - 6px) * ' + (battSpec.pct / 100) + ')';
+      sheet.innerHTML =
+        '<div class="batt-head"><h3>' + esc(p.title) + '</h3><span>' + esc(battSpec.state) + '</span></div>' +
+        '<div class="cell" role="img" aria-label="Carga de la batería ' + battSpec.pct + ' %">' +
+          '<div class="cell-fill" style="width:' + fillWidth + '"></div>' +
+          '<div class="cell-ticks"></div>' +
+          '<div class="cell-flow"></div>' +
+          '<span class="cell-pct">' + battSpec.pct + ' %</span>' +
+        '</div>' +
+        '<div class="batt-stats">' +
+          '<div class="stat"><span class="stat-l">Perfil</span><span class="stat-v">' + esc(battSpec.profile) + '</span></div>' +
+          '<div class="stat"><span class="stat-l">' + esc(battSpec.estimateLabel) + '</span><span class="stat-v">' + esc(battSpec.estimate) + '</span></div>' +
+        '</div>' +
+        '<div class="foot"><span>' + esc(battSpec.footL) + '</span><span>' + esc(battSpec.footR) + '</span></div>';
+      return;
+    }
+    sheet.innerHTML =
+      '<div class="head"><h3>' + esc(p.title) + '</h3><span>' + esc(p.code) + '</span></div>' +
+      '<div class="meter"><i style="width:' + p.meter + '%"></i></div>' +
+      '<div id="s-body"></div>' +
+      '<div class="foot"><span>' + esc(p.footL) + '</span><span>' + esc(p.footR) + '</span></div>';
+    var body = document.getElementById('s-body');
+    p.rows.forEach(function(r, idx){
+      var row = document.createElement('div');
+      row.className = 'row' + (idx === 0 ? ' sel' : '');
+      var a = document.createElement('span'); a.textContent = r[0];
+      var b = document.createElement('span'); b.textContent = r[1];
+      row.appendChild(a); row.appendChild(b);
+      body.appendChild(row);
+    });
+  }
+  function activate(key){
+    document.querySelectorAll('.cap .cbtn').forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-key') === key)); });
+    document.querySelectorAll('.cap').forEach(function(cap){
+      var btns = Array.prototype.slice.call(cap.querySelectorAll('.cbtn'));
+      var idx = btns.findIndex(function(b){ return b.getAttribute('data-key') === key; });
+      if(idx >= 0) cap.style.setProperty('--i', String(idx));
+    });
+    render(key);
+  }
+  document.querySelectorAll('.cap .cbtn').forEach(function(btn){
+    btn.addEventListener('click', function(){ activate(btn.getAttribute('data-key')); });
+  });
+  document.querySelectorAll('.tog').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var cls = btn.getAttribute('data-toggle');
+      var on = btn.getAttribute('aria-pressed') !== 'true';
+      btn.setAttribute('aria-pressed', String(on));
+      if(cls === 'critical'){ demo.classList.toggle('critical', on); }
+      if(cls === 'all-off'){
+        document.querySelectorAll('.cap .cbtn[data-key="bt"], .cap .cbtn[data-key="audio"]').forEach(function(b){ b.classList.toggle('is-off', on); });
+      }
+    });
+  });
+  render('batt');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "trujillo.capsule",
+  "name": "Cápsula",
+  "version": "0.1.0",
+  "author": "trujillo",
+  "license": "MIT",
+  "description": "Capsule dark direction: four system states (Bluetooth, network, audio, battery) in one glass capsule, each opening the continuous glass sheet.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Cápsula Bluetooth",
+    "description": "The capsule dark direction: four states, one continuous glass sheet per module.",
+    "category": "Network",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

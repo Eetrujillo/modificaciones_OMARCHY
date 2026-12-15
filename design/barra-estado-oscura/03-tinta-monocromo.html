@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 · Tinta monocromo — barra de estado oscura</title>
+<style>
+  :root{
+    --background:#1a1b26; --dark-bg:#13141c; --darker-bg:#0e0e14; --lighter-bg:#24283b;
+    --muted:#414868; --fg:#a9b1d6; --fg-dim:#565f89; --fg-bright:#c0caf5;
+    --accent:#7aa2f7; --red:#f7768e; --yellow:#e0af68; --green:#9ece6a; --cyan:#449dab;
+    --dur-fast:140ms; --dur-press:160ms; --dur-in:180ms; --dur-out:120ms;
+    --ease-out:cubic-bezier(.23,1,.32,1);
+    --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#08080c;color:var(--fg);font-family:var(--font)}
+  body{width:1440px;min-height:900px;padding:30px 40px 26px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:32px;margin-bottom:18px}
+  .eyebrow{margin:0 0 4px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg-dim)}
+  h1{margin:0;font-size:26px;font-weight:650;letter-spacing:-.01em;color:var(--fg-bright)}
+  .tradeoff{margin:0;max-width:520px;font-size:12px;line-height:1.55;color:var(--fg);text-align:right}
+  .tradeoff span{display:block;color:var(--fg-dim);font-size:11.5px;margin-top:3px}
+
+  .screen{position:relative;overflow:hidden;border:1px solid rgba(169,177,214,.10);height:196px;margin-bottom:18px}
+  .wall{position:absolute;inset:0;background:
+      radial-gradient(700px 280px at 76% 160%, rgba(122,162,247,.07), transparent 70%),
+      linear-gradient(165deg,#0e0e14 0%,#13141c 50%,#08080c 100%);}
+  .bar{position:absolute;top:0;left:0;right:0;height:26px;display:flex;align-items:center;padding:0 6px;
+       background:var(--darker-bg);font-size:12px;color:var(--fg)}
+  .bar-right{margin-left:auto;display:flex;align-items:center}
+  .bar-center{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;
+       color:var(--fg);font-variant-numeric:tabular-nums}
+  .bar-center .weather{color:var(--fg-dim);font-size:11px}
+  .slot{position:relative;width:27px;height:26px;display:inline-grid;place-items:center;color:var(--fg);flex:none}
+  .slot svg{width:13px;height:13px;display:block}
+  .slot .txt{font-size:10px;color:var(--fg-dim)}
+  .win{position:absolute;left:50%;top:70px;transform:translateX(-50%);width:520px;border:1px solid rgba(169,177,214,.08);
+       background:rgba(8,8,12,.6);padding:10px 14px;font-family:var(--mono);font-size:10.5px;line-height:1.75;color:var(--fg-dim)}
+  .win b{color:var(--fg);font-weight:500}
+  .caption{position:absolute;right:12px;bottom:10px;font-size:10.5px;color:var(--fg-dim)}
+
+  /* ---------- iconos: tinta ---------- */
+  .st{position:relative}
+  .ic{position:relative;display:inline-grid;place-items:center;color:var(--fg);
+      transition:color var(--dur-press) var(--ease-out), transform var(--dur-in) var(--ease-out)}
+  .ic svg{display:block;width:100%;height:100%}
+  .ic .off{display:none}
+  .st.is-off .ic{color:var(--fg-dim)}
+  .st.is-off .ic .on{display:none}
+  .st.is-off .ic .off{display:block}
+  .st.is-charging .ic{color:var(--green)}
+  .st.is-offline .ic{color:var(--fg-dim)}
+  .st:active .ic{transform:scale(.9)}
+
+  .dot{position:absolute;top:50%;right:-5px;width:2px;height:2px;border-radius:50%;background:var(--accent);
+       opacity:0;transform:translateY(-50%);pointer-events:none}
+  .st.flash .dot{animation:dotflash 1000ms linear 1}
+  .st.flash .ic{animation:ink 1000ms var(--ease-out) 1}
+  .st.is-charging.flash .ic{animation:inkGreen 1000ms var(--ease-out) 1}
+  @keyframes dotflash{0%{opacity:0;transform:translateY(-50%) scale(.7)}18%{opacity:1;transform:translateY(-50%) scale(1)}
+                      80%{opacity:1;transform:translateY(-50%) scale(1)}100%{opacity:0;transform:translateY(-50%) scale(.9)}}
+  @keyframes ink{0%{color:var(--accent)}45%{color:var(--accent)}100%{color:var(--fg)}}
+  @keyframes inkGreen{0%{color:var(--green)}45%{color:var(--green)}100%{color:var(--fg)}}
+
+  .pct{position:absolute;left:100%;top:50%;transform:translate(-4px,-50%);opacity:0;white-space:nowrap;
+       font-size:11px;color:var(--fg);font-variant-numeric:tabular-nums;pointer-events:none;
+       transition:opacity var(--dur-in) var(--ease-out), transform var(--dur-in) var(--ease-out)}
+  .st:hover .pct,.st:focus-within .pct,{opacity:1;transform:translate(0,-50%)}
+
+  /* ---------- tarjetas ---------- */
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+  .card{border:1px solid rgba(169,177,214,.12);background:var(--dark-bg);padding:14px 16px}
+  .card h2{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--fg-bright);display:flex;gap:8px;align-items:center}
+  .card h2 small{font-family:var(--mono);font-size:10px;font-weight:400;color:var(--fg-dim)}
+  .stage{height:96px;display:grid;place-items:center;background:var(--darker-bg);border:1px solid rgba(169,177,214,.08);margin-bottom:10px}
+  .stage .ic{width:34px;height:34px}
+  .stage .ic svg{width:34px;height:34px}
+  .stage .probe{position:relative;display:inline-flex;align-items:center;padding-right:26px}
+  .state-line{margin:0 0 4px;font-size:12px;color:var(--fg)}
+  .spec{margin:0;font-family:var(--mono);font-size:10px;line-height:1.6;color:var(--fg-dim)}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(169,177,214,.10);font-size:10.5px;color:var(--fg-dim)}
+  .legend b{color:var(--fg);font-weight:600}
+
+  .controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid rgba(169,177,214,.12);background:var(--dark-bg);padding:12px 14px}
+  .controls p{margin:0 12px 0 0;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg-dim)}
+  .tog{appearance:none;border:1px solid rgba(169,177,214,.32);background:rgba(169,177,214,.03);color:var(--fg);
+       font-size:11.5px;padding:6px 11px;cursor:pointer;border-radius:0;font-family:var(--font);
+       transition:background var(--dur-fast),border-color var(--dur-fast),color var(--dur-fast)}
+  .tog:hover{background:rgba(169,177,214,.07);border-color:rgba(169,177,214,.22)}
+  .tog:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .tog[aria-pressed="true"]{background:rgba(169,177,214,.14);border-color:var(--fg);color:var(--fg-bright)}
+  footer{margin-top:14px;font-family:var(--mono);font-size:10px;color:var(--fg-dim)}
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important}
+    .ic,.pct,.tog{transition:none!important}
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-tray" viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 11l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-batt" viewBox="0 0 24 24"><rect x="2.5" y="7.5" width="16" height="9" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="4.3" y="9.3" width="9.4" height="5.4" rx="1" fill="currentColor"/><path d="M20.6 10.3v3.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 24 24"><path d="M4 9.6h3l3.6-3.2v11.2L7 14.4H4z" fill="currentColor"/><path d="M13.6 9.2a4 4 0 0 1 0 5.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M16.2 6.6a7.4 7.4 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.6h3l3.6-3.2v11.2L7 14.4H4z" fill="currentColor"/><path d="M14 9.5l5 5M19 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-bt" viewBox="0 0 24 24"><path d="M8 7.4l8 9-4 3.6V4l4 3.6-8 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bt-off" viewBox="0 0 24 24"><path d="M8 7.4l8 9-4 3.6V4l4 3.6-8 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><path d="M3.5 3.5l17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3.6 9.2a12 12 0 0 1 16.8 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M6.6 12.5a7.7 7.7 0 0 1 10.8 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M9.5 15.8a3.6 3.6 0 0 1 5 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="19" r="1.15" fill="currentColor"/></symbol>
+  <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M3.6 9.2a12 12 0 0 1 16.8 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" opacity=".5"/><path d="M6.6 12.5a7.7 7.7 0 0 1 10.8 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" opacity=".5"/><circle cx="12" cy="19" r="1.15" fill="currentColor"/><path d="M3.5 3.5l17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3.6" y="5.6" width="16.8" height="11" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 20h6M12 16.6V20" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-agents" viewBox="0 0 24 24"><path d="M12 3.2l1.9 5.4 5.4 1.9-5.4 1.9L12 17.8l-1.9-5.4L4.7 10.5l5.4-1.9L12 3.2z" fill="currentColor"/></symbol>
+  <symbol id="i-gentle" viewBox="0 0 24 24"><path d="M12 4.4l7 7.6-7 7.6-7-7.6z" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+</svg>
+
+<header>
+  <div>
+    <p class="eyebrow">Dirección C · candidata 03 · barra de estado</p>
+    <h1>Tinta monocromo</h1>
+  </div>
+  <p class="tradeoff">Negro profundo y glifos sin color: el acento aparece sólo como señal de que algo cambió.
+    <span>Tradeoff: cero movimiento en reposo; quien no mire el momento del cambio no ve el aviso.</span></p>
+</header>
+
+<div id="demo">
+
+  <section class="screen" aria-label="Escritorio simulado con la barra arriba">
+    <div class="wall" aria-hidden="true"></div>
+    <div class="win" aria-hidden="true">
+      <div><b>trujillo@arch</b> ~</div>
+      <div>fondo de barra: <b>#0e0e14</b> (darker_background)</div>
+      <div>en reposo: ningún color, ninguna animación</div>
+    </div>
+    <nav class="bar" aria-label="Barra de estado">
+      <span class="slot"><span class="ic" style="width:13px;height:13px"><svg><use href="#i-menu"/></svg></span></span>
+      <span class="bar-center"><span>sábado 15:23</span><span class="weather">Bogotá 17° nublado</span></span>
+      <span class="bar-right">
+        <span class="slot"><span class="ic" style="width:13px;height:13px"><svg><use href="#i-tray"/></svg></span></span>
+        <span class="slot"><span class="txt">US</span></span>
+        <span class="slot"><span class="ic" style="width:13px;height:13px"><svg><use href="#i-agents"/></svg></span></span>
+        <span class="slot"><span class="ic" style="width:13px;height:13px"><svg><use href="#i-gentle"/></svg></span></span>
+
+        <span class="slot st st-bt" data-st="bt" title="Bluetooth">
+          <span class="ic" style="width:13px;height:13px">
+            <svg class="on"><use href="#i-bt"/></svg>
+            <svg class="off"><use href="#i-bt-off"/></svg>
+          </span>
+          <i class="dot" aria-hidden="true"></i>
+        </span>
+        <span class="slot st st-net" data-st="net" title="Red">
+          <span class="ic" style="width:13px;height:13px">
+            <svg class="on"><use href="#i-wifi"/></svg>
+            <svg class="off"><use href="#i-wifi-off"/></svg>
+          </span>
+          <i class="dot" aria-hidden="true"></i>
+        </span>
+        <span class="slot st st-audio" data-st="audio" title="Audio">
+          <span class="ic" style="width:13px;height:13px">
+            <svg class="on"><use href="#i-audio"/></svg>
+            <svg class="off"><use href="#i-mute"/></svg>
+          </span>
+          <i class="dot" aria-hidden="true"></i>
+        </span>
+        <span class="slot"><span class="ic" style="width:13px;height:13px"><svg><use href="#i-monitor"/></svg></span></span>
+        <span class="slot st st-batt" data-st="batt" title="Batería">
+          <span class="ic" style="width:13px;height:13px"><svg><use href="#i-batt"/></svg></span>
+          <span class="pct">78 %</span>
+          <i class="dot" aria-hidden="true"></i>
+        </span>
+      </span>
+    </nav>
+    <p class="caption">barra real, escala 1:1 · fondo #0e0e14 · glifos #a9b1d6</p>
+  </section>
+
+  <section class="grid" aria-label="Detalle de cada icono">
+
+    <article class="card st st-batt" data-st="batt">
+      <h2>Batería <small>hover</small></h2>
+      <div class="stage">
+        <span class="probe">
+          <span class="ic">
+            <svg class="on"><use href="#i-batt"/></svg>
+          </span>
+          <span class="pct" style="position:static;transform:none;opacity:1;margin-left:8px">78 %</span>
+        </span>
+      </div>
+      <p class="state-line">Porcentaje al pasar el mouse</p>
+      <p class="spec">entra desde +4 px, opacidad 0→1<br>180 ms · easeOut · ignora reduced motion</p>
+      <div class="legend"><span><b>Reposo</b> sin texto</span><span><b>Hover</b> «78 %»</span></div>
+    </article>
+
+    <article class="card st st-audio" data-st="audio">
+      <h2>Audio <small>cambio</small></h2>
+      <div class="stage">
+        <span class="ic">
+          <svg class="on"><use href="#i-audio"/></svg>
+          <svg class="off"><use href="#i-mute"/></svg>
+        </span>
+        <i class="dot" style="right:38%"></i>
+      </div>
+      <p class="state-line">El glifo cruza a mute en 160 ms</p>
+      <p class="spec">crossfade de glifo: 160 ms easeOut<br>sin ecualizador, sin pulso</p>
+      <div class="legend"><span><b>Reposo</b> glifo solo</span><span><b>Muteado</b> atenuado</span></div>
+    </article>
+
+    <article class="card st st-bt" data-st="bt">
+      <h2>Bluetooth <small>cambio</small></h2>
+      <div class="stage">
+        <span class="ic">
+          <svg class="on"><use href="#i-bt"/></svg>
+          <svg class="off"><use href="#i-bt-off"/></svg>
+        </span>
+        <i class="dot" style="right:38%"></i>
+      </div>
+      <p class="state-line">Apagado: tachado y en #565f89</p>
+      <p class="spec">sin anillo ping: sólo crossfade 160 ms<br>color 160 ms easeOut</p>
+      <div class="legend"><span><b>Encendido</b> glifo pleno</span><span><b>Apagado</b> tachado</span></div>
+    </article>
+
+    <article class="card st st-net" data-st="net">
+      <h2>Red <small>cambio</small></h2>
+      <div class="stage">
+        <span class="ic">
+          <svg class="on"><use href="#i-wifi"/></svg>
+          <svg class="off"><use href="#i-wifi-off"/></svg>
+        </span>
+        <i class="dot" style="right:38%"></i>
+      </div>
+      <p class="state-line">Sin red: glifo tachado, punto accent</p>
+      <p class="spec">el color sólo dura la señal de cambio:<br>1 s visible, después vuelve a tinta</p>
+      <div class="legend"><span><b>Señal</b> glifo</span><span><b>Sin red</b> tachado</span></div>
+    </article>
+  </section>
+
+  <section class="controls" aria-label="Simulador de estados">
+    <p>Provocar un cambio</p>
+    <button class="tog" type="button" data-flash="bt">Bluetooth se apaga</button>
+    <button class="tog" type="button" data-flash="net">Wi‑Fi pierde señal</button>
+    <button class="tog" type="button" data-flash="audio">Audio se mutea</button>
+    <button class="tog" type="button" data-flash="batt">Batería empieza a cargar</button>
+  </section>
+
+</div>
+
+<footer>implementación: clones de los 4 paneles + override de <code>[bar] background = "#0e0e14"</code> en ~/.config/omarchy/shell.toml</footer>
+
+<script>
+(function(){
+  var states = {
+    bt: { cls: 'is-off', keys: ['bt'] },
+    net: { cls: 'is-offline', keys: ['net'] },
+    audio: { cls: 'is-off', keys: ['audio'] },
+    batt: { cls: 'is-charging', keys: ['batt'] }
+  };
+  function flash(key){
+    var on = false;
+    document.querySelectorAll('[data-st="' + key + '"]').forEach(function(el){
+      if(!on){ on = !el.classList.contains(states[key].cls); }
+      el.classList.toggle(states[key].cls, on || !on === false ? on : on);
+    });
+  }
+  document.querySelectorAll('[data-flash]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var key = btn.getAttribute('data-flash');
+      var cls = states[key].cls;
+      var target = document.querySelector('.screen [data-st="' + key + '"]');
+      var next = !target.classList.contains(cls);
+      document.querySelectorAll('[data-st="' + key + '"]').forEach(function(el){
+        el.classList.toggle(cls, next);
+        el.classList.remove('flash');
+        void el.offsetWidth;
+        el.classList.add('flash');
+        window.setTimeout(function(){ el.classList.remove('flash'); }, 1100);
+      });
+      btn.setAttribute('aria-pressed', String(next));
+      btn.textContent = next ? 'Revertir' : btn.getAttribute('data-label');
+    });
+  });
+  document.querySelectorAll('[data-flash]').forEach(function(btn){
+    btn.setAttribute('data-label', btn.textContent);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistema · barra de estado oscura (Tokyo Night)</title>
+<style>
+  :root{
+    --background:#1a1b26; --dark-bg:#13141c; --darker-bg:#0e0e14; --lighter-bg:#24283b;
+    --selection:#292e42; --muted:#414868; --fg:#a9b1d6; --fg-dim:#565f89; --fg-bright:#c0caf5;
+    --accent:#7aa2f7; --red:#f7768e; --yellow:#e0af68; --orange:#eb927b; --green:#9ece6a;
+    --cyan:#449dab; --magenta:#ad8ee6;
+    --ease-out:cubic-bezier(.23,1,.32,1);
+    --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--darker-bg);color:var(--fg);font-family:var(--font)}
+  body{width:1440px;min-height:900px;padding:34px 40px 40px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:32px;margin-bottom:22px}
+  .eyebrow{margin:0 0 4px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg-dim)}
+  h1{margin:0;font-size:24px;font-weight:650;color:var(--fg-bright);letter-spacing:-.01em}
+  header p.note{margin:0;max-width:560px;font-size:12px;line-height:1.5;color:var(--fg-dim);text-align:right}
+  h2{margin:0 0 10px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-dim);font-weight:600}
+  section{margin-bottom:20px}
+  .swatches{display:grid;grid-template-columns:repeat(10,1fr);gap:8px}
+  .sw{border:1px solid rgba(169,177,214,.14);background:var(--dark-bg)}
+  .sw i{display:block;height:44px}
+  .sw b{display:block;padding:6px 7px 2px;font-size:10px;font-weight:600;color:var(--fg)}
+  .sw code{display:block;padding:0 7px 7px;font-family:var(--mono);font-size:9.5px;color:var(--fg-dim)}
+  .cols{display:grid;grid-template-columns:1.15fr .85fr;gap:22px}
+  .card{border:1px solid rgba(169,177,214,.14);background:var(--background);padding:16px}
+  .type-row{display:flex;align-items:baseline;gap:14px;padding:5px 0;border-bottom:1px dashed rgba(169,177,214,.10)}
+  .type-row:last-child{border-bottom:0}
+  .type-row code{width:96px;flex:none;font-family:var(--mono);font-size:10px;color:var(--fg-dim)}
+  .type-row span.sample{color:var(--fg-bright)}
+  .sp{display:flex;align-items:center;gap:10px;margin-bottom:5px;font-family:var(--mono);font-size:10px;color:var(--fg-dim)}
+  .sp i{display:block;height:8px;background:var(--accent);opacity:.75}
+  .sp b{width:70px;color:var(--fg);font-weight:600}
+  .radius-demo{display:flex;align-items:center;gap:14px}
+  .radius-demo i{width:64px;height:40px;border:1px solid var(--fg);background:var(--lighter-bg);border-radius:0}
+  .radius-demo p{margin:0;font-size:11px;line-height:1.45;color:var(--fg-dim)}
+  .motion{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .track{position:relative;height:8px;background:var(--dark-bg);border:1px solid rgba(169,177,214,.12);overflow:hidden}
+  .track i{position:absolute;inset:0 auto 0 0;background:var(--accent);animation:grow 2.4s var(--ease-out) infinite}
+  @keyframes grow{0%{width:0}35%,100%{width:100%}}
+  .motion dl{margin:8px 0 0;font-size:10.5px;line-height:1.55;color:var(--fg-dim)}
+  .motion dt{color:var(--fg);font-weight:600;font-family:var(--mono);font-size:10px}
+  .motion dd{margin:0 0 5px}
+  .bar{height:26px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;background:var(--background);border-bottom:1px solid rgba(169,177,214,.10);font-size:12px;color:var(--fg)}
+  .bar .mid{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;color:var(--fg-bright)}
+  .bar-wrap{position:relative;border:1px solid rgba(169,177,214,.14)}
+  .slot{width:27px;height:26px;display:grid;place-items:center;color:var(--fg)}
+  .slot.accent{color:var(--accent)}
+  .slot.active{color:var(--red)}
+  .states{display:flex;gap:10px;flex-wrap:wrap}
+  .state{width:112px;border:1px solid rgba(169,177,214,.14);background:var(--dark-bg)}
+  .state .demo{height:44px;display:grid;place-items:center;font-size:14px;color:var(--fg)}
+  .state.s-normal .demo{background:rgba(169,177,214,.04)}
+  .state.s-hover .demo{background:rgba(169,177,214,.08);outline:1px solid rgba(169,177,214,.25);outline-offset:-1px}
+  .state.s-pressed .demo{background:rgba(169,177,214,.22);scale:.94}
+  .state.s-selected .demo{background:rgba(169,177,214,.18);outline:1px solid var(--fg);outline-offset:-1px;color:var(--accent)}
+  .state p{margin:0;padding:5px 7px;font-size:10px;color:var(--fg-dim);font-family:var(--mono)}
+  .popup{border:2px solid var(--accent);background:var(--background);padding:14px;width:230px}
+  .popup h3{margin:0 0 10px;font-size:12px;font-weight:600;color:var(--fg-bright)}
+  .popup .row{height:28px;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;padding:0 6px;color:var(--fg)}
+  .popup .row.sel{background:rgba(169,177,214,.08);color:var(--accent)}
+  .tip{display:inline-block;background:rgba(26,27,38,.97);border:1px solid var(--accent);padding:4px 8px;font-size:11px;color:var(--fg)}
+  .flex{display:flex;gap:22px;align-items:flex-start}
+  footer{margin-top:6px;font-family:var(--mono);font-size:10px;color:var(--fg-dim)}
+  @media (prefers-reduced-motion:reduce){.track i{animation:none;width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <p class="eyebrow">Sistema de diseño · Omarchy 4.5 · Tokyo Night · sincronizado desde el escritorio</p>
+    <h1>Tokens reales de la barra y sus superficies</h1>
+  </div>
+  <p class="note">Todo valor de esta página existe en <code>colors.toml</code>, <code>shell.toml</code>, <code>Style.qml</code> o <code>WidgetButton.qml</code>.</p>
+</header>
+
+<section>
+  <h2>Color</h2>
+  <div class="swatches">
+    <div class="sw"><i style="background:#1a1b26"></i><b>background</b><code>#1a1b26</code></div>
+    <div class="sw"><i style="background:#13141c"></i><b>dark_background</b><code>#13141c</code></div>
+    <div class="sw"><i style="background:#0e0e14"></i><b>darker_background</b><code>#0e0e14</code></div>
+    <div class="sw"><i style="background:#24283b"></i><b>lighter_background</b><code>#24283b</code></div>
+    <div class="sw"><i style="background:#292e42"></i><b>selection</b><code>#292e42</code></div>
+    <div class="sw"><i style="background:#414868"></i><b>muted</b><code>#414868</code></div>
+    <div class="sw"><i style="background:#a9b1d6"></i><b>foreground</b><code>#a9b1d6</code></div>
+    <div class="sw"><i style="background:#565f89"></i><b>dark_foreground</b><code>#565f89</code></div>
+    <div class="sw"><i style="background:#c0caf5"></i><b>bright_foreground</b><code>#c0caf5</code></div>
+    <div class="sw"><i style="background:#7aa2f7"></i><b>accent</b><code>#7aa2f7</code></div>
+    <div class="sw"><i style="background:#f7768e"></i><b>red / active</b><code>#f7768e</code></div>
+    <div class="sw"><i style="background:#e0af68"></i><b>yellow</b><code>#e0af68</code></div>
+    <div class="sw"><i style="background:#eb927b"></i><b>orange</b><code>#eb927b</code></div>
+    <div class="sw"><i style="background:#9ece6a"></i><b>green</b><code>#9ece6a</code></div>
+    <div class="sw"><i style="background:#449dab"></i><b>cyan</b><code>#449dab</code></div>
+    <div class="sw"><i style="background:#ad8ee6"></i><b>magenta</b><code>#ad8ee6</code></div>
+    <div class="sw"><i style="background:#1e1e2e"></i><b>aether bg</b><code>#1e1e2e</code></div>
+    <div class="sw"><i style="background:#0f0f17"></i><b>aether darker</b><code>#0f0f17</code></div>
+    <div class="sw"><i style="background:#89b4fa"></i><b>aether accent</b><code>#89b4fa</code></div>
+    <div class="sw"><i style="background:#45475a"></i><b>aether muted</b><code>#45475a</code></div>
+  </div>
+</section>
+
+<div class="cols">
+  <div class="card">
+    <h2>Tipografía · base-size 12</h2>
+    <div class="type-row"><code>caption 10</code><span class="sample" style="font-size:10px">Leyenda de estado · 78 %</span></div>
+    <div class="type-row"><code>body-small 11</code><span class="sample" style="font-size:11px">Texto secundario de popup</span></div>
+    <div class="type-row"><code>body 12</code><span class="sample" style="font-size:12px">Texto de barra: sábado 15:23</span></div>
+    <div class="type-row"><code>subtitle 13</code><span class="sample" style="font-size:13px">Título de fila</span></div>
+    <div class="type-row"><code>title 14</code><span class="sample" style="font-size:14px">Batería</span></div>
+    <div class="type-row"><code>heading 16</code><span class="sample" style="font-size:16px">Panel de energía</span></div>
+    <div class="type-row"><code>display 24</code><span class="sample" style="font-size:24px;font-weight:600">78 %</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Espaciado · scale 1.0</h2>
+    <div class="sp"><b>xxs 2</b><i style="width:2px"></i></div>
+    <div class="sp"><b>xs 3</b><i style="width:3px"></i></div>
+    <div class="sp"><b>sm 4</b><i style="width:4px"></i></div>
+    <div class="sp"><b>md 6</b><i style="width:6px"></i></div>
+    <div class="sp"><b>lg 8</b><i style="width:8px"></i></div>
+    <div class="sp"><b>xl 10</b><i style="width:10px"></i></div>
+    <div class="sp"><b>xxl 12</b><i style="width:12px"></i></div>
+    <div class="sp"><b>xxxl 14</b><i style="width:14px"></i></div>
+    <div class="sp"><b>huge 18</b><i style="width:18px"></i></div>
+    <div class="sp" style="margin-top:10px"><b>iconSlot 27</b><i style="width:27px"></i></div>
+    <div class="sp"><b>bar 26</b><i style="width:26px"></i></div>
+  </div>
+</div>
+
+<section class="card" style="margin-top:20px">
+  <h2>Radius</h2>
+  <div class="radius-demo">
+    <i aria-hidden="true"></i>
+    <p><strong style="color:var(--fg)">Style.cornerRadius = 0</strong> — espeja <code>decoration:rounding</code> de Hyprland (0). La barra, los popups y los controles son rectos; cualquier píldora es una desviación deliberada a declarar.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Motion</h2>
+  <div class="motion">
+    <div class="card">
+      <div class="track"><i style="animation-duration:1.4s"></i></div>
+      <dl><dt>140ms · OutCubic</dt><dd>fade de opacidad (WidgetButton)</dd>
+          <dt>160ms · easeOut</dt><dd>pressScale 0.9 + color de glifo</dd></dl>
+    </div>
+    <div class="card">
+      <div class="track"><i style="animation-duration:1.8s"></i></div>
+      <dl><dt>180ms / 120ms · easeOut</dt><dd>entrada / salida de popup (escala .95–.97)</dd>
+          <dt>220ms · easeOut</dt><dd>ping de estado (propuesto en A)</dd></dl>
+    </div>
+    <div class="card">
+      <div class="track"><i style="animation-duration:2.5s"></i></div>
+      <dl><dt>250ms · OutCubic</dt><dd>crossfade de color de barra al cambiar tema</dd>
+          <dt>320ms · OutCubic</dt><dd>llenado de barra de batería</dd></dl>
+    </div>
+    <div class="card">
+      <div class="track"><i style="animation-duration:1.12s"></i></div>
+      <dl><dt>950ms · InOutSine</dt><dd>pulso de carga existente en el popup</dd>
+          <dt>easeOut</dt><dd>cubic-bezier(0.23, 1, 0.32, 1)</dd></dl>
+    </div>
+  </div>
+</section>
+
+<div class="flex">
+  <div class="card" style="flex:1">
+    <h2>Barra y bar icon button</h2>
+    <div class="bar-wrap">
+      <div class="bar">
+        <span>◇</span>
+        <span class="mid"><span>sábado 15:23</span></span>
+        <span style="margin-left:auto;display:flex;align-items:center">
+          <span class="slot" title="Red">◈</span>
+          <span class="slot accent" title="Audio">◈</span>
+          <span class="slot" title="Bluetooth">◈</span>
+          <span class="slot" title="Batería">◈</span>
+          <span class="slot active" title="Alerta">◈</span>
+        </span>
+      </div>
+    </div>
+    <p style="margin:10px 0 0;font-size:11px;color:var(--fg-dim);line-height:1.5">Alto 26 px · fondo <code>#1a1b26</code> opaco · glifo 12 px en canvas 16 px · slot 27 px · <code>bar.active</code> para alertas.</p>
+  </div>
+  <div class="card">
+    <h2>Estados de control</h2>
+    <div class="states">
+      <div class="state s-normal"><div class="demo">◈</div><p>normal .04</p></div>
+      <div class="state s-hover"><div class="demo">◈</div><p>hover .08</p></div>
+      <div class="state s-pressed"><div class="demo">◈</div><p>pressed .22</p></div>
+      <div class="state s-selected"><div class="demo">◈</div><p>selected .18</p></div>
+    </div>
+    <div style="margin-top:10px"><span class="tip">78 % · cargando</span></div>
+  </div>
+  <div class="popup">
+    <h3>Panel de energía</h3>
+    <div class="row sel"><span>Balanceado</span><span>activo</span></div>
+    <div class="row"><span>Rendimiento</span><span></span></div>
+    <div class="row"><span>Ahorro</span><span></span></div>
+    <p style="margin:8px 0 0;font-size:10px;color:var(--fg-dim)">borde 2 px accent · padding 14 · filas 28</p>
+  </div>
+</div>
+
+<footer>design/barra-estado-oscura/system.html · tokens desde ~/.local/state/omarchy/current/theme y /usr/share/omarchy/shell</footer>
+</body>
+</html>

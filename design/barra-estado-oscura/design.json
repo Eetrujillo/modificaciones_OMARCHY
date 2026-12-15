@@ -1,0 +1,12 @@
+{
+  "title": "Barra de estado oscura",
+  "brief": "Rediseño de los iconos de la barra de estado de Omarchy sobre el tema activo Tokyo Night: cuatro estados reales por módulo, alto de barra 26px, redondeo 0.",
+  "artboards": [
+    { "file": "01-iconos-vivos.html", "title": "Iconos vivos", "tradeoff": "La misma silueta de barra: cada icono reacciona a su estado real, sin agregar estructura.", "width": 1440, "height": 900 },
+    { "file": "02-capsula-vidrio.html", "title": "Cápsula de vidrio oscuro", "tradeoff": "Los cuatro estados viven en una píldora casi negra y translúcida, con un indicador que se desliza al icono activo.", "width": 1440, "height": 900 },
+    { "file": "03-tinta-monocromo.html", "title": "Tinta monocromo", "tradeoff": "Negro profundo y glifos sin color: el acento aparece sólo como señal de que algo cambió.", "width": 1440, "height": 900 },
+    { "file": "04-capsula-continua.html", "title": "Cápsula continua", "tradeoff": "El panel es la misma lámina de vidrio de la cápsula que se derrama hacia abajo: sin borde de acento ni flecha. Pesa visualmente más cerca de la barra.", "width": 1440, "height": 900 },
+    { "file": "05-rejilla-vidrio.html", "title": "Rejilla de vidrio", "tradeoff": "La cápsula se abre en cuatro tejas cuadradas de vidrio que cuadran con su ancho (116 px). Cada módulo se ve de un vistazo; menos espacio para detalle.", "width": 1440, "height": 900 },
+    { "file": "06-fantasma-lamina.html", "title": "Panel fantasma", "tradeoff": "Sin tarjeta: un velo difuso sin borde y tinta con hairlines encima. Máxima transparencia; depende del contraste del fondo.", "width": 1440, "height": 900 }
+  ]
+}

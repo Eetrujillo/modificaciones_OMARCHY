@@ -1,1 +1,50 @@
 # modificaciones_OMARCHY
+
+Customizations for Omarchy that survive `omarchy update`.
+
+## Contents
+
+| Path | What it is |
+| --- | --- |
+| `plugins/trujillo.capsule/` | "Capsule dark" bar widget: the four system states (Bluetooth, network, audio, battery) in one dark glass capsule, each opening a continuous glass sheet. QML plugin for the Omarchy shell. |
+| `install.sh` | Idempotent installer: copies the plugin into `~/.config/omarchy/plugins/`, enables it, puts it at the end of the bar's right section and removes the four native widgets it replaces, installs the post-update hook, restarts the shell. |
+| `hooks/post-update.d/50-capsule.sh` | Omarchy post-update hook: runs `install.sh --hook` after every `omarchy update`. |
+| `design/barra-estado-oscura/` | Design boards and tokens for the capsule direction (`04-capsula-continua.html` is the chosen one). |
+
+## Install
+
+```bash
+git clone git@github.com:Eetrujillo/modificaciones_OMARCHY.git ~/Projects/modificaciones_OMARCHY
+~/Projects/modificaciones_OMARCHY/install.sh
+```
+
+Options: `--no-hook` (skip installing the post-update hook), `--no-restart`
+(do not restart the shell), `--quiet`.
+
+The shell restarts because Quickshell caches component modules until restart;
+the bar blinks for a moment.
+
+## What it writes outside the repo
+
+- `~/.config/omarchy/plugins/trujillo.capsule/` (copied plugin files)
+- `~/.config/omarchy/hooks/post-update.d/50-capsule.sh` (the hook)
+- `~/.config/omarchy/shell.json` (`bar.layout.right`: `trujillo.capsule`
+  appended; `omarchy.bluetooth`, `omarchy.network`, `omarchy.audio` and
+  `omarchy.power` removed). The previous file is kept as
+  `shell.json.capsule.bak`.
+
+The hook expects the repo at `~/Projects/modificaciones_OMARCHY`; set
+`OMARCHY_CAPSULE_REPO` if it lives elsewhere.
+
+## Uninstall
+
+```bash
+rm -f ~/.config/omarchy/hooks/post-update.d/50-capsule.sh
+omarchy plugin disable trujillo.capsule
+rm -rf ~/.config/omarchy/plugins/trujillo.capsule
+# then restore the bar from shell.json.capsule.bak, or:
+omarchy bar put omarchy.bluetooth right
+omarchy bar put omarchy.network right
+omarchy bar put omarchy.audio right
+omarchy bar put omarchy.power right
+```

@@ -1,0 +1,236 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Networking
+import qs.Commons
+import qs.Commons as Commons
+
+// Network content of the continuous glass sheet. Same data sources as the
+// first-party network panel: omarchy-network-status --verbose for the active
+// route (ssid, ip, gateway, freq, bitrate, pings), omarchy-dns for the DNS
+// provider, Quickshell.Networking for the live link and signal strength, and
+// nmcli as the fallback when the connected network reports no strength.
+GlassSheet {
+  id: root
+
+  property bool opened: false
+  shown: opened ? 1 : 0
+
+  readonly property bool networkManagerAvailable: Networking.backend === NetworkBackendType.NetworkManager
+  readonly property var networkDevices: Networking.devices ? Networking.devices.values : []
+  readonly property var wifiDevice: findDevice(DeviceType.Wifi)
+  readonly property var wifiNetworkObjects: wifiDevice && wifiDevice.networks ? wifiDevice.networks.values : []
+  readonly property var connectedWifiNetwork: findConnectedWifiNetwork()
+
+  readonly property string kind: {
+    var wired = findDevice(DeviceType.Wired)
+    if (wired && wired.connected) return "ethernet"
+    if (connectedWifiNetwork) return "wifi"
+    // An OWE transition-mode profile can be missing from AvailableConnections
+    // while the device itself is still associated; trust the device then.
+    if (wifiDevice && wifiDevice.connected) return "wifi"
+    return "disconnected"
+  }
+
+  property var info: ({}) // iface, ip, prefix, gateway, type, ssid, freq, bitrate, router_ping_ms, internet_ping_ms
+  property string dnsProvider: ""
+  property int activeApSignal: -1
+
+  readonly property int signalStrength: kind === "wifi"
+    ? connectedSignalStrength(connectedWifiNetwork ? connectedWifiNetwork.signalStrength : 0, activeApSignal)
+    : -1
+  readonly property bool needsActiveApSignal: kind === "wifi"
+    && !(connectedWifiNetwork && connectedWifiNetwork.signalStrength > 0)
+
+  readonly property bool connectivityChecksEnabled: networkManagerAvailable
+    && Networking.canCheckConnectivity && Networking.connectivityCheckEnabled
+  readonly property string connectivity: connectivityState()
+  readonly property string dnsEffective: dnsProvider !== "" ? dnsProvider : "DHCP"
+
+  function findDevice(type) {
+    var devices = networkDevices || []
+    var fallback = null
+    for (var i = 0; i < devices.length; i++) {
+      var device = devices[i]
+      if (!device || device.type !== type) continue
+      if (device.connected) return device
+      if (!fallback) fallback = device
+    }
+    return fallback
+  }
+
+  function findConnectedWifiNetwork() {
+    var networks = wifiNetworkObjects || []
+    for (var i = 0; i < networks.length; i++) {
+      if (networks[i] && networks[i].connected) return networks[i]
+    }
+    return null
+  }
+
+  function connectedSignalStrength(networkStrength, fallbackSignal) {
+    var strength = Math.round((networkStrength || 0) * 100)
+    if (strength > 0) return strength
+    return fallbackSignal > 0 ? fallbackSignal : 0
+  }
+
+  function connectivityState() {
+    if (kind === "disconnected") return "none"
+    if (!connectivityChecksEnabled) return "unknown"
+    var state = Networking.connectivity
+    if (state === NetworkConnectivity.Portal) return "portal"
+    if (state === NetworkConnectivity.Limited) return "limited"
+    if (state === NetworkConnectivity.Full) return "full"
+    if (state === NetworkConnectivity.None) return "none"
+    return "unknown"
+  }
+
+  function parseKeyValue(raw) {
+    var next = {}
+    var lines = String(raw || "").split("\n")
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i]
+      if (!line) continue
+      var idx = line.indexOf("\t")
+      if (idx === -1) continue
+      next[line.substring(0, idx)] = line.substring(idx + 1).trim()
+    }
+    return next
+  }
+
+  function parseActiveApSignal(raw) {
+    var lines = String(raw || "").split(/\r?\n/)
+    for (var i = 0; i < lines.length; i++) {
+      var match = /^\*:(\d+)$/.exec(lines[i].trim())
+      if (match) return parseInt(match[1], 10)
+    }
+    return -1
+  }
+
+  function formatBand(mhz) {
+    var value = parseFloat(mhz)
+    if (!value) return ""
+    if (value >= 2400 && value < 2500) return "2.4 GHz"
+    if (value >= 4900 && value < 5925) return "5 GHz"
+    if (value >= 5925 && value < 7125) return "6 GHz"
+    return ""
+  }
+
+  function formatPing(raw) {
+    var value = parseFloat(raw)
+    if (!isFinite(value) || value <= 0) return ""
+    return (value >= 10 ? Math.round(value) : Math.round(value * 10) / 10) + " ms"
+  }
+
+  function connectionName() {
+    if (kind === "wifi") {
+      if (connectedWifiNetwork && connectedWifiNetwork.name) return connectedWifiNetwork.name
+      if (info.ssid) return info.ssid
+      return "Wi‑Fi"
+    }
+    if (kind === "ethernet") return info.iface || "Ethernet"
+    return info.iface || "sin conexión"
+  }
+
+  function linkState() {
+    if (kind === "disconnected") return "sin conexión"
+    if (connectivity === "portal") return "portal cautivo"
+    if (connectivity === "limited") return "acceso limitado"
+    return "conectado"
+  }
+
+  function buildRows() {
+    var rows = []
+    rows.push({
+      label: kind === "ethernet" ? "Ethernet" : (kind === "wifi" ? "Wi‑Fi" : "Interfaz"),
+      value: connectionName(),
+      active: kind !== "disconnected"
+    })
+    rows.push({ label: "IP", value: info.ip || "—" })
+    rows.push({ label: "Puerta de enlace", value: info.gateway || "—" })
+    rows.push({ label: "DNS", value: dnsEffective })
+    return rows
+  }
+
+  title: "Red"
+  value: linkState()
+  meter: kind === "wifi" && signalStrength >= 0 ? Math.max(0, Math.min(1, signalStrength / 100)) : -1
+  rows: buildRows()
+  footLeft: {
+    if (kind === "wifi" && signalStrength >= 0) {
+      var band = formatBand(info.freq)
+      return "señal " + signalStrength + " %" + (band !== "" ? " · " + band : "")
+    }
+    if (kind === "ethernet" && info.bitrate) return info.bitrate
+    return info.iface || ""
+  }
+  footRight: {
+    var ping = formatPing(info.internet_ping_ms)
+    if (ping !== "") return "ping " + ping
+    var router = formatPing(info.router_ping_ms)
+    return router !== "" ? "router " + router : ""
+  }
+
+  function refresh() {
+    if (!detailsProc.running) detailsProc.running = true
+    if (!dnsProc.running) dnsProc.running = true
+    if (connectivityChecksEnabled && kind !== "disconnected") Networking.checkConnectivity()
+  }
+
+  onOpenedChanged: if (opened) refresh()
+
+  Process {
+    id: detailsProc
+    command: ["omarchy-network-status", "--verbose"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.info = root.parseKeyValue(text)
+    }
+  }
+
+  Process {
+    id: dnsProc
+    command: ["omarchy-dns"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.dnsProvider = String(text || "").trim()
+    }
+  }
+
+  Process {
+    id: activeApSignalProc
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.activeApSignal = root.parseActiveApSignal(text)
+    }
+  }
+
+  Timer {
+    id: detailsPoll
+    interval: 1500
+    repeat: true
+    running: root.opened
+    onTriggered: if (!detailsProc.running) detailsProc.running = true
+  }
+
+  Timer {
+    id: dnsPoll
+    interval: 4000
+    repeat: true
+    running: root.opened
+    onTriggered: if (!dnsProc.running) dnsProc.running = true
+  }
+
+  Timer {
+    id: activeApSignalPoll
+    interval: 5000
+    repeat: true
+    triggeredOnStart: true
+    running: root.opened && root.needsActiveApSignal
+    onTriggered: {
+      if (activeApSignalProc.running) return
+      activeApSignalProc.command = ["nmcli", "-t", "-f", "IN-USE,SIGNAL", "device", "wifi", "list",
+        "ifname", root.wifiDevice ? root.wifiDevice.name : "", "--rescan", "no"]
+      activeApSignalProc.running = true
+    }
+  }
+}
