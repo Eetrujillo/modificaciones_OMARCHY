@@ -11,6 +11,7 @@ Customizations for Omarchy that survive `omarchy update`.
 | `plugins/trujillo.keyboard/` | Built-in keyboard-layout widget copied and restyled (glass pill around the layout label); click still cycles layouts and input methods. |
 | `plugins/trujillo.gentle/` | Gentle Shell launcher restyled in the same glass pill. |
 | `plugins/trujillo.monitor/` | Clone of the built-in display panel (`omarchy plugin clone omarchy.monitor`) with its bar button restyled; all display/brightness/text-size functions unchanged. |
+| `plugins/trujillo.osd/` | Clone of the built-in OSD (`omarchy plugin clone omarchy.osd`) restyled as the "Arco anular" direction: 152 px glass disc with a progress arc, icon and value centred, label below; media (no progress) is a 56 px glass pill. Same IPC (`omarchy osd`) and payload fields. |
 | `install.sh` | Idempotent installer: copies the plugin into `~/.config/omarchy/plugins/`, enables it, puts it at the end of the bar's right section and removes the four native widgets it replaces, installs the post-update hook, restarts the shell. |
 | `hooks/post-update.d/50-capsule.sh` | Omarchy post-update hook: runs `install.sh --hook` after every `omarchy update`. |
 | `design/barra-estado-oscura/` | Design boards and tokens for the capsule direction (`04-capsula-continua.html` is the chosen one). |
