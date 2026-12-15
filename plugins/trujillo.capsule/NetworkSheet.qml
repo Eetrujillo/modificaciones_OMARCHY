@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Networking
+import qs.Ui
 import qs.Commons
 import qs.Commons as Commons
 
@@ -15,6 +16,7 @@ GlassSheet {
 
   property bool opened: false
   shown: opened ? 1 : 0
+  property QtObject bar: null
 
   readonly property bool networkManagerAvailable: Networking.backend === NetworkBackendType.NetworkManager
   readonly property var networkDevices: Networking.devices ? Networking.devices.values : []
@@ -168,6 +170,71 @@ GlassSheet {
     if (ping !== "") return "ping " + ping
     var router = formatPing(info.router_ping_ms)
     return router !== "" ? "router " + router : ""
+  }
+
+  // Wi-Fi on/off: the same switch the first-party panel has in its hero.
+  function toggleWifi() {
+    var network = findConnectedWifiNetwork()
+    if (network && network.stateChanging) return
+    Networking.wifiEnabled = !Networking.wifiEnabled
+  }
+
+  // Speed test: the first-party panel summons the omarchy.speedtest panel,
+  // which takes over the screen, so the sheet closes first.
+  function runSpeedTest() {
+    var connection = ""
+    if (kind === "wifi") connection = (connectedWifiNetwork && connectedWifiNetwork.name) || info.ssid || "Wi‑Fi"
+    else if (kind === "ethernet") connection = "Ethernet"
+    root.closeRequested()
+    if (root.bar && root.bar.shell && typeof root.bar.shell.summon === "function")
+      root.bar.shell.summon("omarchy.speedtest", connection !== "" ? JSON.stringify({ connection: connection }) : "{}")
+  }
+
+  headerContent: ToggleSwitch {
+    visible: !!root.wifiDevice || Networking.wifiEnabled
+    checked: Networking.wifiEnabled
+    rounded: true
+    foreground: root.foreground
+    accent: root.accent
+    onToggled: root.toggleWifi()
+  }
+
+  Item {
+    width: parent.width
+    height: 28
+
+    Rectangle {
+      anchors.fill: parent
+      radius: height / 2
+      color: "transparent"
+      border.width: 1
+      border.color: root.hairline
+    }
+    Text {
+      textFormat: Text.PlainText
+      anchors.left: parent.left
+      anchors.leftMargin: 10
+      anchors.verticalCenter: parent.verticalCenter
+      text: "Prueba de velocidad"
+      color: root.foreground
+      font.family: Style.font.family
+      font.pixelSize: Style.space(12)
+    }
+    Text {
+      textFormat: Text.PlainText
+      anchors.right: parent.right
+      anchors.rightMargin: 10
+      anchors.verticalCenter: parent.verticalCenter
+      text: "medir"
+      color: root.accent
+      font.family: "monospace"
+      font.pixelSize: Style.space(10)
+    }
+    MouseArea {
+      anchors.fill: parent
+      cursorShape: Qt.PointingHandCursor
+      onClicked: root.runSpeedTest()
+    }
   }
 
   function refresh() {

@@ -86,7 +86,7 @@ Panel {
     var value = parseFloat(raw)
     return isFinite(value) ? Math.round(value) : -1
   }
-  readonly property bool batteryCharging: /charg/i.test(String(batteryInfo.state || ""))
+  readonly property bool batteryCharging: /^charg/i.test(String(batteryInfo.state || ""))
 
   readonly property bool critical: (batteryPercent >= 0 && batteryPercent < 15) || netKind === "disconnected"
 
@@ -287,6 +287,7 @@ Panel {
         item.opened = Qt.binding(function() { return root.opened })
         item.critical = Qt.binding(function() { return root.critical })
         if ("bar" in item) item.bar = root.bar
+        try { item.closeRequested.connect(root.close) } catch (e) {}
       }
     }
 

@@ -41,6 +41,10 @@ Item {
   // amber; sheets with their own energy drawing read it too.
   property bool critical: false
 
+  // A sheet asks its host to close (for example before summoning the speed
+  // test panel, which takes over the screen).
+  signal closeRequested()
+
   // Trailing-edge control of the header row (for example a ToggleSwitch).
   property alias headerContent: headerSlot.data
   // Extra objects (controls or non-visual Process/Timer owners); nothing in

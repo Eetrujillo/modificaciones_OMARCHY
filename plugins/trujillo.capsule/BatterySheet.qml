@@ -27,8 +27,10 @@ GlassSheet {
     return isFinite(value) ? Math.round(value) : -1
   }
   readonly property string stateRaw: String(batteryInfo.state || "")
-  readonly property bool charging: /charg/i.test(stateRaw)
-  readonly property bool discharging: /discharg/i.test(stateRaw)
+  // Anchored: "discharging" contains "charg", so a loose test read a
+  // discharging battery as charging and flipped the header state.
+  readonly property bool charging: /^charg/i.test(stateRaw)
+  readonly property bool discharging: /^discharg/i.test(stateRaw)
   readonly property bool full: /full/i.test(stateRaw)
   readonly property real fraction: percentage >= 0 ? Math.max(0, Math.min(1, percentage / 100)) : 0
   readonly property string rate: String(batteryInfo.rate || "")
